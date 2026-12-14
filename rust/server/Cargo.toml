@@ -1,0 +1,15 @@
+[package]
+name = "mtfmp-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+# The MTFRecompMP server: `server` (Linux), `server.exe` (Windows).
+name = "server"
+path = "src/main.rs"
+
+[dependencies]
+mtfmp-rules = { path = "../rules" }
+npln-server.workspace = true
+tokio.workspace = true

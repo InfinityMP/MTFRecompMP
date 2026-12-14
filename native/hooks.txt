@@ -1,0 +1,1 @@
+# Build-time direct-call hook sites for mtf-recompiled (empty until verified against a game build).

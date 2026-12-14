@@ -1,0 +1,48 @@
+## MTFRecompMP server example config. Loaded by `server seat` and `server lobby`.
+## `server host` (and Docker) generate and maintain their own `server.toml` in the data folder.
+
+[server]
+name = "mtfmp"
+bind = "127.0.0.1:8905"
+
+[seats]
+capacity = 50
+bind = "127.0.0.1:7000"
+max_queue = 500
+heartbeat_secs = 20
+seat_timeout_secs = 60
+queue_poll_secs = 5
+queue_timeout_secs = 30
+lobby_endpoint = "127.0.0.1:8905"
+
+[registry]
+file = "../scratch/registry.db"
+reserved_names = []
+expire_days = 30
+
+[ticket]
+kid = "dev1"
+private_key_file = "../scratch/keys/seat-ed25519.key"
+public_keys = []
+ttl_secs = 43200
+
+[lobby]
+host = "127.0.0.1"
+public_host = "127.0.0.1"
+npln_port = 8905
+gamesync_port = 8906
+turn_port = 3478
+voice_port = 8907
+nat_port = 10025
+require_ticket = false
+gamesync_host = "gamesync.npln.nintendo.net"
+
+[privacy]
+enforce = false
+
+[announce]
+beholder_url = ""
+
+[tls]
+cert = "../scratch/certs/capture-cert.pem"
+key = "../scratch/certs/capture-key.pem"

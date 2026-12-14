@@ -1,0 +1,48 @@
+# Your own MTFRecompMP server: seats and the game lobby, in one container (`server host`).
+#
+#   cp .env.example .env      # set MTFMP_PUBLIC_IP
+#   docker compose up -d --build
+#
+# Needs a Linux host (host networking: the lobby must see players' real addresses).
+# On Windows or macOS, build rust/ and run `server host` instead (README.md).
+
+name: mtfmp
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+    image: mtfmp-server:local
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - mtfmp-data:/data
+    ulimits:
+      nofile: 65536
+    environment:
+      MTFMP_PUBLIC_IP: ${MTFMP_PUBLIC_IP:?set MTFMP_PUBLIC_IP in .env}
+      MTFMP_NAME: ${MTFMP_NAME:-mtfmp}
+      MTFMP_CAPACITY: ${MTFMP_CAPACITY:-50}
+      MTFMP_SEAT_BIND: ${MTFMP_SEAT_BIND:-0.0.0.0:7000}
+      MTFMP_TURN_PORT: ${MTFMP_TURN_PORT:-3478}
+      MTFMP_IDENTITY: ${MTFMP_IDENTITY:-none}
+      MTFMP_ENDPOINT: ${MTFMP_ENDPOINT:-none}
+
+  # Optional HTTPS for the seat API: `docker compose --profile https up -d` with MTFMP_DOMAIN set.
+  https:
+    image: caddy:2
+    profiles: ["https"]
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      MTFMP_DOMAIN: ${MTFMP_DOMAIN:-}
+    volumes:
+      - ./deploy/docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - server
+
+volumes:
+  mtfmp-data:
+  caddy-data:

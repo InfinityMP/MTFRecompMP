@@ -1,0 +1,14 @@
+# What is the game's own in the lobby, and what is MTFRecompMP's own in the names.
+[package]
+name = "mtfmp-rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+product.workspace = true
+lobby.workspace = true
+
+[dev-dependencies]
+lobby = { workspace = true, features = ["testkit"] }
+tokio.workspace = true
