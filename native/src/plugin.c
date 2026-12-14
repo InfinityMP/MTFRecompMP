@@ -1,13 +1,16 @@
 // MTFRecompMP: entry point called by mtf-recompiled before guest modules load.
-//
-// Phase 3 scaffold: validates the plugin ABI and supported game build, logs lifecycle milestones, and stays dormant
-// until Phase 4 wires the NPLN mod core, UI pages, and online client redirect.
 #include "mod.h"
 
 #include <stdio.h>
 #include <string.h>
 
 const MtfPluginApi *g_api;
+
+uint64_t mtfmp_sym(const char *name) {
+    return (g_api && MTF_PLUGIN_HAS(g_api, guest_symbol) && g_api->guest_symbol && name)
+             ? g_api->guest_symbol(name)
+             : 0;
+}
 
 static void on_game_loaded(void *user) {
     (void)user;
@@ -22,9 +25,18 @@ static void on_module_loaded(const char *name, uint64_t base, uint64_t size, voi
             name ? name : "?", (unsigned long long)base, (unsigned long long)size);
 }
 
+static void on_frame(MtfCpu *c, uint64_t frame, void *user) {
+    (void)c;
+    (void)frame;
+    (void)user;
+    online_on_frame();
+}
+
 static void on_exit_cb(void *user) {
     (void)user;
     mod_log("shutting down");
+    if (g_cfg.mode == MTFMP_ONLINE) seat_stop();
+    mtfmp_log_close();
 }
 
 MTF_PLUGIN_EXPORT int mtf_plugin_init(const MtfPluginApi *api, uint32_t api_version, const char **message) {
@@ -49,13 +61,38 @@ MTF_PLUGIN_EXPORT int mtf_plugin_init(const MtfPluginApi *api, uint32_t api_vers
     }
 
     g_api = api;
-    mod_log("MTFRecompMP %s initialized on mtf-recompiled %s (game %s)",
+    mtfmp_log_open();
+    mtfmp_config_load();
+    i18n_start();
+    mod_log("MTFRecompMP %s on mtf-recompiled %s, game %s (slot %d, mode %s)",
             MTFMP_VERSION,
             api->port_version ? api->port_version : "?",
-            api->game_version ? api->game_version : "?");
+            api->game_version ? api->game_version : "?",
+            g_cfg.slot,
+            mtfmp_mode_name(g_cfg.mode));
+
+    if (g_cfg.mode == MTFMP_OFF) return 0;
+
+    if (g_cfg.mode == MTFMP_ONLINE && online_install() < 0) {
+        g_cfg.mode = MTFMP_TRACE;
+        mtfmp_notice(8, K("mtfmp.notice.offline_fallback",
+                          "MTFRecompMP: could not start online mode (see mods/mtfmp/mtfmp.log)."), NULL);
+    }
+    if (g_cfg.mode == MTFMP_ONLINE || (g_cfg.mode == MTFMP_TRACE && g_cfg.net)) {
+        if (netsock_install() < 0) {
+            mtfmp_notice(8, K("mtfmp.notice.no_network",
+                              "MTFRecompMP: host sockets unavailable (see mods/mtfmp/mtfmp.log)."), NULL);
+        }
+        fiber_install();
+    }
+    nettrace_install();
 
     api->on_game_loaded(on_game_loaded, NULL);
     api->on_module_loaded(on_module_loaded, NULL);
-    if (MTF_PLUGIN_HAS(api, on_exit)) api->on_exit(on_exit_cb, NULL);
+    if (MTF_PLUGIN_HAS(api, on_guest_frame) && api->on_guest_frame) api->on_guest_frame(on_frame, NULL);
+    if (MTF_PLUGIN_HAS(api, on_exit) && api->on_exit) api->on_exit(on_exit_cb, NULL);
+
+    ui_start();
+    if (g_cfg.mode == MTFMP_ONLINE) seat_start();
     return 0;
 }

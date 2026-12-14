@@ -1,14 +1,10 @@
 // MTFRecompMP's side of the NPLN mod core (npln/mod-core): the symbols it leaves to the mod.
-//   - npln_tr(key, English): the text of "npln." + key in the mod's catalogs. The mod core fills these texts with
-//     printf, so a catalog's text is used only when its conversions are the English text's, in the same order.
-//   - mod_log: one line into the runtime's log (and stderr when running standalone tests).
+//   - npln_tr(key, English): looks up "npln." + key in the mod's catalogs, checking printf conversions first.
+//   - mtfmp_core_log: OnlineHost.log target forwarding mod-core lines into mtfmp.log.
 #include "mod.h"
 
-#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-
-const char *npln_tr(const char *key, const char *en) __attribute__((format_arg(2)));
 
 static const char *conversion(const char *s, size_t *len) {
     while ((s = strchr(s, '%')) != NULL) {
@@ -40,15 +36,7 @@ const char *npln_tr(const char *key, const char *en) {
     return text && (text == en || mod_same_conversions(text, en)) ? text : en;
 }
 
-void mod_log(const char *fmt, ...) {
-    char line[1024];
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(line, sizeof line, fmt, ap);
-    va_end(ap);
-    if (g_api && g_api->log) {
-        g_api->log("%s", line);
-    } else {
-        fprintf(stderr, "[mtfmp] %s\n", line);
-    }
+void mtfmp_core_log(void *ctx, const char *line) {
+    (void)ctx;
+    if (line) mod_trace("%s", line);
 }
