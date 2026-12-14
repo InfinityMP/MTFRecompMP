@@ -1,8 +1,10 @@
-# Your own MTFRecompMP server: seats and the game lobby, in one container (`server host`).
+# Your own MTFRecompMP server: seats and the game lobby, in one container.
 #
 #   cp .env.example .env      # set MTFMP_PUBLIC_IP
 #   docker compose up -d --build
 #
+# Persistent custom settings (e.g. [registry] reserved_names, [lobby] ban_enforce, [lobby.policy] join_at_start_secs)
+# go into server.local.toml inside the data volume; every start merges it into server.toml.
 # Needs a Linux host (host networking: the lobby must see players' real addresses).
 # On Windows or macOS, build rust/ and run `server host` instead (README.md).
 
@@ -20,14 +22,23 @@ services:
       - mtfmp-data:/data
     ulimits:
       nofile: 65536
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     environment:
       MTFMP_PUBLIC_IP: ${MTFMP_PUBLIC_IP:?set MTFMP_PUBLIC_IP in .env}
       MTFMP_NAME: ${MTFMP_NAME:-mtfmp}
       MTFMP_CAPACITY: ${MTFMP_CAPACITY:-50}
-      MTFMP_SEAT_BIND: ${MTFMP_SEAT_BIND:-0.0.0.0:7000}
+      MTFMP_ANNOUNCE: ${MTFMP_ANNOUNCE:-false}
+      MTFMP_REGION: ${MTFMP_REGION:-}
+      MTFMP_BEHOLDER: ${MTFMP_BEHOLDER:-}
+      MTFMP_DOMAIN: ${MTFMP_DOMAIN:-}
+      MTFMP_ENDPOINT: ${MTFMP_ENDPOINT:-}
+      MTFMP_IDENTITY: ${MTFMP_IDENTITY:-}
+      MTFMP_SEAT_BIND: ${MTFMP_SEAT_BIND:-}
       MTFMP_TURN_PORT: ${MTFMP_TURN_PORT:-3478}
-      MTFMP_IDENTITY: ${MTFMP_IDENTITY:-none}
-      MTFMP_ENDPOINT: ${MTFMP_ENDPOINT:-none}
 
   # Optional HTTPS for the seat API: `docker compose --profile https up -d` with MTFMP_DOMAIN set.
   https:
