@@ -57,8 +57,18 @@ function Start-Logged($name, $file, $argList, $envVars = @{}) {
     foreach ($k in $envVars.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envVars[$k]) }
     try {
         # config files name their paths relative to the current folder
-        $p = Start-Process -FilePath $file -ArgumentList $argList -WorkingDirectory (Get-Location).Path -PassThru -NoNewWindow `
-            -RedirectStandardOutput (Join-Path $Dev "logs/$name.out.log") -RedirectStandardError (Join-Path $Dev "logs/$name.err.log")
+        $sp = @{
+            FilePath               = $file
+            WorkingDirectory       = (Get-Location).Path
+            PassThru               = $true
+            NoNewWindow            = $true
+            RedirectStandardOutput = (Join-Path $Dev "logs/$name.out.log")
+            RedirectStandardError  = (Join-Path $Dev "logs/$name.err.log")
+        }
+        if ($argList -and $argList.Count -gt 0) {
+            $sp.ArgumentList = $argList
+        }
+        $p = Start-Process @sp
     } finally {
         foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) }
     }
