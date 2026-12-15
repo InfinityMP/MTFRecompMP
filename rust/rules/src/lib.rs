@@ -21,10 +21,10 @@ pub const PRODUCT: product::Product = product::Product {
 pub struct Rules;
 
 impl GameRules for Rules {
-    // Start with nothing. Typical first additions, once traces show them:
-    //   fn default_tenant(&self) -> &str { "tenants/..." }
-    //   fn capacity(&self, _mode: &str) -> Option<usize> { Some(8) }
-    //   fn traces_documents(&self, _mode: &str) -> bool { true }   // while the game's flow is being learned
+    // Enable document tracing until Phase 7 live game traces reveal MTF's exact tenant, modes, capacity, and docs.
+    fn traces_documents(&self, _mode: &str) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]
@@ -34,6 +34,10 @@ mod tests {
     #[test]
     fn names_are_consistent() {
         assert_eq!(PRODUCT.id, "mtfmp");
+        assert_eq!(PRODUCT.ticket_prefix, "mtf1");
+        assert_eq!(PRODUCT.env_prefix, "MTFMP");
+        assert_eq!(PRODUCT.version, include_str!("../../../VERSION").trim());
         assert!(PRODUCT.game.len() <= 24 && PRODUCT.game.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()));
+        assert!(Rules.traces_documents("play"));
     }
 }
