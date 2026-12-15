@@ -20,6 +20,7 @@ void mtfmp_log_open(void) {
         if (n > 1) snprintf(path, sizeof path, "%s/mtfmp-%d.log", g_api->mod_dir, n);
         else snprintf(path, sizeof path, "%s/mtfmp.log", g_api->mod_dir);
         g_log_file = fopen(path, "w");
+        if (g_log_file && g_api->log) g_api->log("mtfmp: logging to %s", path);
     }
     plat_unlock(&g_log_lock);
 }

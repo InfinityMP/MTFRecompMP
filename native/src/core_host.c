@@ -38,5 +38,5 @@ const char *npln_tr(const char *key, const char *en) {
 
 void mtfmp_core_log(void *ctx, const char *line) {
     (void)ctx;
-    if (line) mod_trace("%s", line);
+    if (line) mod_log("%s", line);
 }

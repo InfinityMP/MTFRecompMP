@@ -13,6 +13,7 @@
 #include "online/friends.h"
 #include "online/providers.h"
 #include "online/servers.h"
+#include "online/store.h"
 #include "online/update.h"
 #include "plat.h"
 
@@ -23,14 +24,11 @@
 #include <time.h>
 
 #define PAGE_OPTIONS "options"
-#define PAGE_POLICY  "account-policy"
-#define DOC_POLICY   "acc-policy"
 
 static _Atomic(const MtfUiApi *) g_ui;
 static _Atomic int g_friend_reqs = -1;
 static _Atomic int g_nav_ready;
 static atomic_ullong g_ui_shown_at;
-static int g_policy_page;
 
 const MtfUiApi *ui_api(void) { return atomic_load(&g_ui); }
 uint64_t ui_seen(void) { return atomic_load(&g_ui_shown_at); }
@@ -95,11 +93,13 @@ static int host_setting_get(void *ctx, const char *key, char *out, size_t cap) {
 
 static int host_setting_set(void *ctx, const char *key, const char *value) {
     (void)ctx;
-    if (!key || !value) return 0;
+    if (!key) return 0;
     const MtfUiApi *ui = ui_api();
     if (ui && ui->setting_set && ui->setting_set(ui->ctx, key, value)) return 1;
-    if (g_api && MTF_PLUGIN_HAS(g_api, setting_set) && g_api->setting_set)
-        return g_api->setting_set(key, value);
+    if (g_api && MTF_PLUGIN_HAS(g_api, setting_set) && g_api->setting_set &&
+        g_api->setting_set(key, value))
+        return 1;
+    mod_log("ui: setting_set(%s) failed", key);
     return 0;
 }
 
@@ -236,46 +236,6 @@ static void u_document(void *ctx, const char *id, const char *text, unsigned len
     if (g_doc_set) B->document(B, id);
 }
 
-static struct {
-    int open, page_builds, doc;
-    uint32_t rev;
-} g_policy_sb;
-
-static void build_policy_drawer(const MtfUiBuilder *b, void *user) {
-    (void)user;
-    if (!b || b->size < offsetof(MtfUiBuilder, text) + sizeof b->text) return;
-    g_policy_sb.page_builds = 0;
-    if (g_policy_sb.doc && MTF_UI_HAS(b, MtfUiBuilder, document) && b->document)
-        b->document(b, DOC_POLICY);
-    else if (MTF_UI_HAS(b, MtfUiBuilder, busy) && b->busy)
-        b->busy(b, T(K("mtfmp.policy.loading", "Reading the privacy policy...")));
-    else
-        b->text(b, MTF_UI_TONE_DIM, T(K("mtfmp.policy.loading", "Reading the privacy policy...")));
-}
-
-static int u_sidebar(void *ctx, const char *id, const char *title, const char *text, unsigned len, uint32_t rev) {
-    (void)ctx;
-    (void)id;
-    (void)title;
-    const MtfUiApi *ui = ui_api();
-    if (!ui) return 1;
-    if (text && (!g_policy_sb.doc || rev != g_policy_sb.rev)) {
-        g_policy_sb.doc = ui->document_set(ui->ctx, DOC_POLICY, text, len);
-        g_policy_sb.rev = rev;
-    }
-    if (!g_policy_sb.open) {
-        g_policy_sb.open = 1;
-        g_policy_sb.page_builds = 0;
-        ui->open(ui->ctx, PAGE_POLICY);
-        return 0;
-    }
-    if (++g_policy_sb.page_builds >= 3) {
-        g_policy_sb.open = 0;
-        return 1;
-    }
-    return 0;
-}
-
 static void u_centered(void *ctx, int on) {
     if (!MTF_UI_HAS(B, MtfUiBuilder, column) || !B->column || !B->columns_end) return;
     if (!on) {
@@ -289,11 +249,6 @@ static void u_centered(void *ctx, int on) {
 static int u_copy(void *ctx, const char *text) {
     (void)ctx;
     return ui_clipboard_set(text);
-}
-
-static void u_play(void *ctx) {
-    (void)ctx;
-    if (g_api && MTF_PLUGIN_HAS(g_api, menu_open) && g_api->menu_open) g_api->menu_open(0);
 }
 
 static void u_status(const InfUi *ui) {
@@ -332,11 +287,9 @@ static void account_build(const MtfUiBuilder *b, void *user) {
     (void)user;
     if (!b || b->size < offsetof(MtfUiBuilder, list_end) + sizeof b->list_end) return;
     atomic_store(&g_ui_shown_at, plat_ms());
-    static const MtfmpText play_txt = {K("mtfmp.account.play", "Play online")};
     InfUi ui = {
         .ctx = (void *)b,
         .opened = b->opened,
-        .play_label = mtfmp_tr(b, play_txt.key, play_txt.en),
         .heading = u_heading,
         .section = u_section,
         .text = u_text,
@@ -354,10 +307,10 @@ static void account_build(const MtfUiBuilder *b, void *user) {
         .steps = u_steps,
         .toggle = u_toggle,
         .document = has_documents(b) ? u_document : NULL,
-        .sidebar = (has_documents(b) && g_policy_page) ? u_sidebar : NULL,
+        .sidebar = NULL,
         .centered = u_centered,
         .copy = u_copy,
-        .play = (g_api && MTF_PLUGIN_HAS(g_api, menu_open) && g_api->menu_open) ? u_play : NULL,
+        .play = NULL,
         .status = u_status,
         .privacy_notes = u_privacy_notes,
     };
@@ -645,7 +598,16 @@ int ui_start(void) {
     online_core_set_server_key("seat");
     if (MTF_UI_HAS(ui, MtfUiApi, data_dir) && ui->data_dir) {
         char data[512] = "";
-        if (ui->data_dir(ui->ctx, data, sizeof data) && data[0]) servers_set_dir(data);
+        if (ui->data_dir(ui->ctx, data, sizeof data) && data[0]) {
+            servers_set_dir(data);
+            if (g_cfg.slot > 1) {
+                char sdir[600];
+                snprintf(sdir, sizeof sdir, "%s/store", data);
+                plat_mkdirs(sdir);
+                store_set_dir(sdir);
+                mod_log("account: slot %d using isolated store %s", g_cfg.slot, sdir);
+            }
+        }
     }
     servers_on_selected = account_server_selected;
 
@@ -683,18 +645,6 @@ int ui_start(void) {
     update_on_change(on_update_changed);
     update_start(MTFMP_VERSION, (g_api && g_api->mod_dir) ? g_api->mod_dir : ".", ONLINE_HOST_GAME);
     if (g_api && MTF_PLUGIN_HAS(g_api, quit) && g_api->quit) update_set_quit(g_api->quit);
-
-    static const MtfmpText policy_txt = {K("mtfmp.nav.policy", "Privacy policy")};
-    MtfUiPage policy_pg = {
-        .size = sizeof policy_pg,
-        .layout = MTF_UI_LAYOUT_CONTENT,
-        .id = PAGE_POLICY,
-        .title = policy_txt.en,
-        .title_key = policy_txt.key,
-        .build = build_policy_drawer,
-        .present = MTF_UI_PRESENT_DRAWER,
-    };
-    g_policy_page = ui->page(ui->ctx, &policy_pg) != 0;
 
     MtfUiPage opt_pg = {
         .size = sizeof opt_pg,

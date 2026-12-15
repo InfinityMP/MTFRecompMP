@@ -522,8 +522,10 @@ int main(int argc, char **argv) {
     c.x[0] = (uint64_t)usock;
     netsock_test_lookup("_ZN2nn6socket5CloseEi")(&c);
 
-    // 8. UI registration, InfUi build, and clean teardown
-    CHECK(g_ui_pages >= 2 && g_ui_navs >= 5 && g_ui_tabs >= 1);
+    // 8. UI registration, InfUi build, setting NULL deletion, and clean teardown
+    CHECK(g_ui_pages >= 1 && g_ui_navs >= 5 && g_ui_tabs >= 1);
+    CHECK(g_fake_ui.setting_set(g_fake_ui.ctx, "temp_key", "val") == 1);
+    CHECK(g_fake_ui.setting_set(g_fake_ui.ctx, "temp_key", NULL) == 1);
     CHECK(g_account_build_fn != NULL);
     if (g_account_build_fn) {
         g_account_build_fn(&g_fake_builder, g_account_build_user);
