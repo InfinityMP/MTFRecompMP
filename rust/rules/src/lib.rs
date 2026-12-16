@@ -3,6 +3,7 @@
 //! Every `GameRules` method has the answer of a game with no rules of its own (npln/rust/lobby/src/rules.rs). Add a
 //! method only when the game's traffic shows it needs one, with a `lobby::testkit` test in tests/.
 
+use lobby::value::{Fields, Value};
 use lobby::GameRules;
 
 /// MTFRecompMP's names: seat tickets start with `mtf1.`, the server reads `MTFMP_*` and keeps its files
@@ -16,11 +17,54 @@ pub const PRODUCT: product::Product = product::Product {
     version: env!("CARGO_PKG_VERSION"),
 };
 
+/// Whether a searched value is the empty one ("Any" in the game's filters).
+fn is_any(value: &Value) -> bool {
+    matches!(value, Value::Raw(raw) if raw.is_empty())
+}
+
 /// The game's rules.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Rules;
 
 impl GameRules for Rules {
+    // At sign-in the game sends its own user a "DeviceId" message and goes no further until a receipt for it comes
+    // back. Its handler ignores its own device's id; another's means the account is in use elsewhere.
+    fn own_messages_return(&self) -> bool {
+        true
+    }
+
+    // The game takes the nearest region for a room's attributes and crashes when there is none.
+    fn latency_region(&self) -> Option<&str> {
+        Some("infinity")
+    }
+
+    // A search names each attribute of a room with "Search" before it; an empty value takes any. The list makes one
+    // search for rooms of two and one for rooms of four.
+    fn search_finds(&self, _config: &str, wanted: &Fields, room: &Fields, _players: usize) -> bool {
+        wanted.0.iter().all(|(name, value)| match name.strip_prefix("Search") {
+            Some(attribute) => is_any(value) || room.get(attribute) == Some(value),
+            None => true,
+        })
+    }
+
+    // The host writes both false at a match's start and true again when the room is back.
+    fn room_open(&self, _mode: &str, meta: &Fields) -> bool {
+        ["ip", "cp"].iter().all(|flag| meta.get(flag) != Some(&Value::Bool(false)))
+    }
+
+    // The match settings count a player for every place of the room.
+    fn room_capacity(&self, _mode: &str, attributes: &Fields) -> Option<usize> {
+        attributes.get("MaxNum")?.as_int().and_then(|n| usize::try_from(n).ok()).filter(|n| *n > 0)
+    }
+
+    fn members_by_user(&self, _mode: &str) -> bool {
+        true
+    }
+
+    fn room_properties(&self, _mode: &str) -> bool {
+        true
+    }
+
     // Enable document tracing until Phase 7 live game traces reveal MTF's exact tenant, modes, capacity, and docs.
     fn traces_documents(&self, _mode: &str) -> bool {
         true

@@ -82,3 +82,59 @@ fn room_host_writes_document_and_cleans_up() {
     w.advance(6.0);
     assert_eq!(w.core.counts().get("room").map(|c| c.players).unwrap_or(0), 0);
 }
+
+// What the game sent on 2026-12-16 (version 1.1.1): a room's attributes, and the list's search with no filter set.
+
+const SINGLES: &str = "networkRoomSinglesMatchmakingConfig";
+const SEARCH: &str = "networkRoomSearchConfig";
+
+fn room(target: i64) -> Fields {
+    let mut f = Fields::new().with("Region", Value::str("infinity")).with("BuildRevision", Value::Int(40021));
+    for zero in ["GameMode", "MatchRules", "GameNum", "Tiebreak", "SetNum", "ComLevel", "SpRacket"] {
+        f.set(zero, Value::Int(0));
+    }
+    f.with("DisplayTarget", Value::Int(target)).with("LessThanDisplayTarget", Value::Int(target)).with("OpenMatchRev", Value::Int(64)).with("MaxNum", Value::Int(2))
+}
+
+fn list_search(players: i64) -> Fields {
+    let mut f = Fields::new().with("SearchRegion", Value::str("infinity")).with("SearchBuildRevision", Value::Int(40021));
+    for any in ["SearchComLevel", "SearchSpRacket", "SearchSetNum", "SearchGameNum", "SearchLessThanDisplayTarget", "SearchTiebreak", "SearchMatchRules"] {
+        f.set(any, Value::Raw(Vec::new()));
+    }
+    f.with("SearchOpenMatchRev", Value::Int(64)).with("SearchDisplayTarget", Value::Int(0)).with("SearchGameMode", Value::Int(0)).with("SearchMaxNum", Value::Int(players))
+}
+
+#[test]
+fn the_list_shows_public_rooms_of_the_players_searched_for() {
+    let w = world(Policy::default());
+    let mario = sign_in(&w, &dev_ticket("Mario"));
+    let luigi = sign_in(&w, &dev_ticket("Luigi"));
+    let peach = sign_in(&w, &dev_ticket("Peach"));
+    let (public, _) = create_room_with(&w, &mario, SINGLES, &room(0));
+    create_room_with(&w, &luigi, SINGLES, &room(1));
+    assert_eq!(find_rooms(&w, &peach, SEARCH, &list_search(2)), [public]);
+    assert!(find_rooms(&w, &peach, SEARCH, &list_search(4)).is_empty());
+    assert!(find_rooms(&w, &peach, SEARCH, &list_search(2).with("SearchMatchRules", Value::Int(1))).is_empty(), "a filter");
+    let mut other = list_search(2);
+    other.set("SearchBuildRevision", Value::Int(1));
+    assert!(find_rooms(&w, &peach, SEARCH, &other).is_empty(), "another version of the game");
+}
+
+#[test]
+fn a_singles_room_is_for_two_and_shut_during_a_match() {
+    let w = world(Policy::default());
+    let mut mario = sign_in(&w, &dev_ticket("Mario"));
+    let luigi = sign_in(&w, &dev_ticket("Luigi"));
+    let peach = sign_in(&w, &dev_ticket("Peach"));
+    let (name, _) = create_room_with(&w, &mario, SINGLES, &room(0));
+    join_session(&w, &mut mario);
+    // The game takes its match's player count from here, and crashed with the 24 of a lobby.
+    assert_eq!(get(&w, &mario, "docs/__gs/f").unwrap().get("maxu"), Some(&Value::Int(2)));
+    let flags = |open: bool| write(&w, &mario, "docs/__gs/m", Fields::new().with("ip", Value::Bool(open)).with("cp", Value::Bool(open)), Some(&["ip", "cp"]));
+    flags(false);
+    assert!(find_rooms(&w, &luigi, SEARCH, &list_search(2)).is_empty());
+    assert!(join_room(&w, &luigi, &name).is_err());
+    flags(true);
+    join_room(&w, &luigi, &name).unwrap();
+    assert!(join_room(&w, &peach, &name).is_err(), "full");
+}
