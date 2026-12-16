@@ -39,7 +39,7 @@ import modcore  # noqa: E402
 MOD_ID = "mtfmp"
 GAME_ID = "mtfrecompmp"          # at Beholder and the Identity Provider (no hyphens)
 MOD_NAME = "MTFRecompMP"
-MOD_REPO = "Sven-Dawitz/MTFRecompMP"   # the updater's GitHub repo
+MOD_REPO = "InfinityMP/MTFRecompMP"   # the updater's GitHub repo
 RUNTIME_NAME = "mtf-recompiled"
 ENV = "MTFMP"
 PRODUCT = modcore.product_defines(id=MOD_ID, name=MOD_NAME, repo=MOD_REPO, env=ENV, runtime=RUNTIME_NAME, game=GAME_ID)

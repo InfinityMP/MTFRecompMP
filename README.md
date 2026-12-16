@@ -6,7 +6,7 @@ community servers listed by Beholder. Part of [InfinityMP](https://github.com/In
 ## Play
 
 1. Install mtf-recompiled and set it up with your own copy of the game.
-2. Download `mtfmp-mod-<version>.zip` from [Releases](https://github.com/Sven-Dawitz/MTFRecompMP/releases) and extract it into
+2. Download `mtfmp-mod-<version>.zip` from [Releases](https://github.com/InfinityMP/MTFRecompMP/releases) and extract it into
    mtf-recompiled's `mods` folder. Enable MTFRecompMP in the mods menu.
 3. In the mod's menu, create your gamertag and choose a server.
 4. Go online from the game's own menu.
