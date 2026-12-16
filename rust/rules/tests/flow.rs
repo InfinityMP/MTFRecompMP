@@ -138,3 +138,17 @@ fn a_singles_room_is_for_two_and_shut_during_a_match() {
     join_room(&w, &luigi, &name).unwrap();
     assert!(join_room(&w, &peach, &name).is_err(), "full");
 }
+
+#[test]
+fn the_listing_names_the_rooms_by_their_public_setting() {
+    for (target, kind) in [(0, "room-public"), (1, "room-friends"), (2, "room-private")] {
+        let w = world(Policy::default());
+        let mut mario = sign_in(&w, &dev_ticket("Mario"));
+        create_room_with(&w, &mario, SINGLES, &room(target));
+        join_session(&w, &mut mario);
+        let row = || w.core.listing().lobbies[0].clone();
+        assert_eq!((row().kind, row().state.as_str(), row().capacity), (kind, "open", 2));
+        write(&w, &mario, "docs/__gs/m", Fields::new().with("ip", Value::Bool(false)).with("cp", Value::Bool(false)), Some(&["ip", "cp"]));
+        assert_eq!(row().state.as_str(), "in_event");
+    }
+}

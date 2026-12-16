@@ -52,6 +52,15 @@ impl GameRules for Rules {
         ["ip", "cp"].iter().all(|flag| meta.get(flag) != Some(&Value::Bool(false)))
     }
 
+    // The room's "Public" setting: Yes, Friends, No. Singles or doubles is in the room's size.
+    fn room_kind(&self, _mode: &str, attributes: &Fields) -> &'static str {
+        match attributes.get("DisplayTarget").and_then(Value::as_int) {
+            Some(0) => "room-public",
+            Some(1) => "room-friends",
+            _ => "room-private",
+        }
+    }
+
     // The match settings count a player for every place of the room.
     fn room_capacity(&self, _mode: &str, attributes: &Fields) -> Option<usize> {
         attributes.get("MaxNum")?.as_int().and_then(|n| usize::try_from(n).ok()).filter(|n| *n > 0)
