@@ -29,6 +29,7 @@ typedef struct MtfmpConfig {
     char server[256];       // lobby host / IP override
     int server_set;         // 1 when MTFMP_SERVER env var forced a direct dev lobby
     uint16_t port;          // lobby TLS port (default 8905)
+    uint16_t nat_port;      // lobby UDP port for NAT checks, from the seat server's status (0: the stock 10025)
     char name[33];          // nn::account::Nickname override (char[33])
     int slot;               // 1 or 2: local dev player slot (from MTFMP_PLAYER / slot / MTF_INSTANCE)
     char ticket[1024];      // lobby seat ticket handed to nn::account::LoadNetworkServiceAccountIdTokenCache

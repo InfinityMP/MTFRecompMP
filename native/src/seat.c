@@ -120,6 +120,7 @@ static int take_lobby_ca(void) {
     SeatApiResult r = seatapi_status(g_base, &st);
     int ok = 0;
     if (r.status == 200) {
+        g_cfg.nat_port = (uint16_t)st.nat_port;
         ok = online_set_ca(st.lobby_ca);
         if (!ok) mod_log("seat: %s returned status without lobbyCa", g_base);
         if (!g_session_id[0] && st.lobby[0]) use_lobby(st.lobby);

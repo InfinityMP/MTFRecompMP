@@ -726,7 +726,7 @@ static void send_common(MtfCpu *c, int with_to, const char *stock_sym) {
     const void *buf = arg_p(c, 1);
     uint64_t len = arg_x(c, 2);
     int pia_probe = has_to && f.type == 2 && g_cfg.mode == MTFMP_ONLINE && is_pia_nat_probe(buf, len);
-    if (pia_probe) a.sin_port = htons(10025);
+    if (pia_probe) a.sin_port = htons(g_cfg.nat_port ? g_cfg.nat_port : 10025);
     if (has_to) udp_out(fd, &f, &a);
     int64_t n = do_send(&f, buf, len, (int)arg_x(c, 3), has_to ? &a : NULL, &err);
     if (pia_probe) {
