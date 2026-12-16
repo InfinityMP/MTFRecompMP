@@ -296,7 +296,7 @@ static void ov_account_available(MtfCpu *c) {
     atomic_store(&g_sign_in_refused, plat_ms());
     if (!shown) {
         mtfmp_notice(10, K("mtfmp.online.not_configured",
-                           "MTFRecompMP: open F1 -> ONLINE to choose a server and gamertag first."), NULL);
+                           "MTFRecompMP: open F1 -> Mods to choose a server and gamertag first."), NULL);
     }
     ret_x(c, RESULT_ACCOUNT_CANCELLED);
 }
@@ -400,7 +400,18 @@ static void ov_nsd_resolve(MtfCpu *c) {
     const char *src = arg_p(c, 1);
     if (dst && src) {
         mtfmp_mem_thaw(arg_x(c, 0), 128);
-        memcpy(dst, src, 128);
+        char tmp[128];
+        size_t out = 0;
+        for (size_t i = 0; i < 127 && src[i] && out < 127; i++) {
+            if (src[i] == '%') {
+                const char *env = "lp1";
+                for (size_t k = 0; env[k] && out < 127; k++) tmp[out++] = env[k];
+            } else {
+                tmp[out++] = src[i];
+            }
+        }
+        memset(dst, 0, 128);
+        memcpy(dst, tmp, out);
     }
     ret_x(c, 0);
 }
@@ -495,7 +506,17 @@ static int refused_just_now(void) {
 }
 
 static void ov_show_error_variant(MtfCpu *c) {
-    mod_log("online: nn::err::ShowError(ErrorResultVariant) from %#llx", (unsigned long long)c->x[30]);
+    const uint32_t *w = arg_p(c, 0);
+    if (w) {
+        uint32_t w0 = w[0], w1 = w[1], w2 = w[2], w3 = w[3];
+        mod_log("online: nn::err::ShowError(ErrorResultVariant: [%#x, %#x, %#x, %#x] r0=%04u-%04u r1=%04u-%04u) from %#llx",
+                w0, w1, w2, w3,
+                2000u + (w0 & 0x1ffu), (w0 >> 9) & 0x1fffu,
+                2000u + (w1 & 0x1ffu), (w1 >> 9) & 0x1fffu,
+                (unsigned long long)c->x[30]);
+    } else {
+        mod_log("online: nn::err::ShowError(ErrorResultVariant: null) from %#llx", (unsigned long long)c->x[30]);
+    }
     if (!refused_just_now()) {
         mtfmp_notice(6, K("mtfmp.online.error", "MTFRecompMP: online error (check mods/mtfmp/mtfmp.log)"), NULL);
     }

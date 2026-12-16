@@ -35,7 +35,8 @@ static int is_ipv4(const char *s) {
 HostKind hostmap_classify(const char *node) {
     if (!node || !*node) return HOST_OTHER;
     if (is_ipv4(node)) return HOST_LITERAL;
-    if (ends_with(node, ".npln.srv.nintendo.net") || ends_with(node, "npln.nintendo.net"))
+    if (ends_with(node, ".npln.srv.nintendo.net") || ends_with(node, "npln.nintendo.net") ||
+        ends_with(node, ".n.n.srv.nintendo.net"))
         return HOST_NPLN;
     static const char *const kVendor[] = {
         "nintendo.net",

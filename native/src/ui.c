@@ -217,6 +217,27 @@ static void u_steps(void *ctx, int step, int total, const char *text) {
 }
 
 static int u_toggle(void *ctx, const char *id, const char *label, const char *caption, int *on) {
+    if (id && !strcmp(id, "inf.consent") && on) {
+        if (*on == 0) {
+            B->text(B, MTF_UI_TONE_NORMAL,
+                    mtfmp_tr(B, K("mtfmp.privacy.consent_prompt",
+                                  "Privacy policy (18+): confirm that you are 18 or older and accept to play online.")));
+            if (caption && *caption) B->text(B, MTF_UI_TONE_DIM, caption);
+            if (B->button(B, id, mtfmp_tr(B, K("mtfmp.privacy.accept_btn", "Accept (18+)")), MTF_UI_BUTTON_PRIMARY)) {
+                *on = 1;
+                return 1;
+            }
+            return 0;
+        }
+        B->text(B, MTF_UI_TONE_OK,
+                mtfmp_tr(B, K("mtfmp.privacy.consent_accepted", "Privacy policy (18+): accepted.")));
+        if (caption && *caption) B->text(B, MTF_UI_TONE_DIM, caption);
+        if (B->button(B, id, mtfmp_tr(B, K("mtfmp.privacy.withdraw_btn", "Withdraw consent")), MTF_UI_BUTTON_DANGER)) {
+            *on = 0;
+            return 1;
+        }
+        return 0;
+    }
     return B->row_toggle(B, id, label, caption, on);
 }
 
@@ -234,16 +255,6 @@ static void u_document(void *ctx, const char *id, const char *text, unsigned len
         g_doc_rev = rev;
     }
     if (g_doc_set) B->document(B, id);
-}
-
-static void u_centered(void *ctx, int on) {
-    if (!MTF_UI_HAS(B, MtfUiBuilder, column) || !B->column || !B->columns_end) return;
-    if (!on) {
-        B->columns_end(B);
-        return;
-    }
-    B->column(B, &(MtfUiColumn){.size = sizeof(MtfUiColumn), .weight = 1});
-    B->column(B, &(MtfUiColumn){.size = sizeof(MtfUiColumn), .weight = 4, .align = MTF_UI_ALIGN_CENTER});
 }
 
 static int u_copy(void *ctx, const char *text) {
@@ -308,7 +319,7 @@ static void account_build(const MtfUiBuilder *b, void *user) {
         .toggle = u_toggle,
         .document = has_documents(b) ? u_document : NULL,
         .sidebar = NULL,
-        .centered = u_centered,
+        .centered = NULL,
         .copy = u_copy,
         .play = NULL,
         .status = u_status,
@@ -550,10 +561,12 @@ static void debug_build(const MtfUiBuilder *b, void *user) {
     b->section(b, T(K("mtfmp.nav.debug", "Debug mode")));
     int on = g_cfg.verbose ? 1 : 0;
     if (b->row_toggle(b, "debug.verbose", T(K("mtfmp.debug.toggle", "Verbose network log")),
-                      T(K("mtfmp.debug.desc", "Writes every traced SDK and socket call to mods/mtfmp/mtfmp.log.")), &on)) {
+                      T(K("mtfmp.debug.desc", "Writes every HTTP request and traced SDK/socket call to mods/mtfmp/mtfmp.log.")), &on)) {
         g_cfg.verbose = on ? 1 : 0;
-        if (g_api && MTF_PLUGIN_HAS(g_api, setting_set) && g_api->setting_set)
-            g_api->setting_set("debug", on ? "1" : "0");
+        const char *val = on ? "1" : "0";
+        host_setting_set(NULL, "debug", val);
+        host_setting_set(NULL, "verbose", val);
+        mod_log("debug: verbose logging %s", on ? "on" : "off");
     }
 }
 
@@ -682,18 +695,6 @@ int ui_start(void) {
         };
         ui->nav_item(ui->ctx, &e);
     }
-
-    static const MtfmpText tab_txt = {K("mtfmp.tab.online", "ONLINE")};
-    MtfUiTab tab = {
-        .size = sizeof tab,
-        .where = MTF_UI_TAB_OVERLAY,
-        .id = "mtfmp",
-        .title = tab_txt.en,
-        .order = 10,
-        .page = PAGE_OPTIONS,
-        .title_key = tab_txt.key,
-    };
-    ui->tab(ui->ctx, &tab);
 
     atomic_store(&g_nav_ready, 1);
     ui->on_close(ui->ctx, on_ui_close, NULL);

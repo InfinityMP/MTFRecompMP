@@ -668,6 +668,12 @@ static void udp_in(const Fd *f, struct sockaddr_in *from) {
     }
 }
 
+static int is_pia_nat_probe(const void *buf, uint64_t len) {
+    if (!buf || len != 16) return 0;
+    const uint8_t *b = (const uint8_t *)buf;
+    return !b[0] && !b[1] && !b[2] && (b[3] == 0 || (b[3] >= 101 && b[3] <= 103));
+}
+
 static void recv_common(MtfCpu *c, int with_from, const char *stock_sym) {
     int fd = (int)arg_x(c, 0), err = 0, got = 0;
     if (!fd_mine(fd)) {
@@ -685,6 +691,16 @@ static void recv_common(MtfCpu *c, int with_from, const char *stock_sym) {
     int64_t n = do_recv(&f, buf, len, flags, &a, &got, &err);
     if (got) udp_in(&f, &a);
     if (n < 0) { fail(c, err); return; }
+    if (n == 16 && f.type == 2 && got && buf) {
+        const uint8_t *b = (const uint8_t *)buf;
+        if (!b[0] && !b[1] && !b[2]) {
+            char text[32];
+            sa_text(text, sizeof text, &a);
+            unsigned mapped_port = ((unsigned)b[6] << 8) | (unsigned)b[7];
+            mod_trace("net: pia nat reply kind %u <- %s (mapped %u.%u.%u.%u:%u)",
+                      (unsigned)b[3], text, b[8], b[9], b[10], b[11], mapped_port);
+        }
+    }
     if (with_from && arg_x(c, 4) && arg_x(c, 5)) {
         uint8_t *from = arg_p(c, 4);
         uint32_t *fromlen = arg_p(c, 5);
@@ -707,8 +723,18 @@ static void send_common(MtfCpu *c, int with_to, const char *stock_sym) {
     struct sockaddr_in a;
     int has_to = with_to && arg_x(c, 4);
     if (has_to && !sa_host(arg_p(c, 4), arg_x(c, 5), &a)) { fail(c, G_EAFNOSUPPORT); return; }
+    const void *buf = arg_p(c, 1);
+    uint64_t len = arg_x(c, 2);
+    int pia_probe = has_to && f.type == 2 && g_cfg.mode == MTFMP_ONLINE && is_pia_nat_probe(buf, len);
+    if (pia_probe) a.sin_port = htons(10025);
     if (has_to) udp_out(fd, &f, &a);
-    int64_t n = do_send(&f, arg_p(c, 1), arg_x(c, 2), (int)arg_x(c, 3), has_to ? &a : NULL, &err);
+    int64_t n = do_send(&f, buf, len, (int)arg_x(c, 3), has_to ? &a : NULL, &err);
+    if (pia_probe) {
+        char text[32];
+        sa_text(text, sizeof text, &a);
+        mod_trace("net: pia nat probe kind %u -> %s (fd %d, sent %lld, err %d)",
+                  (unsigned)((const uint8_t *)buf)[3], text, fd, (long long)n, n < 0 ? err : 0);
+    }
     if (n < 0) { fail(c, err); return; }
     ret_x(c, (uint64_t)n);
 }
@@ -1113,14 +1139,19 @@ static int eai_game(int e) {
     }
 }
 
+static int is_default_lobby_service(const char *s) {
+    return !s || !*s || !strcmp(s, "443") || !strcmp(s, "https");
+}
+
 static int route_name(const char *label, const char *node, const char **out_node, const char **out_service,
                       char *host, size_t hcap, char *port, size_t pcap) {
     if (!node) return 0;
     HostKind kind = hostmap_classify(node);
     if (kind == HOST_NPLN && g_cfg.mode == MTFMP_ONLINE && online_lobby(host, hcap, port, pcap)) {
-        mod_trace("net: %s \"%.100s\" -> lobby %s:%s", label, node, host, port);
         *out_node = host;
-        if (out_service) *out_service = port;
+        if (out_service && is_default_lobby_service(*out_service)) *out_service = port;
+        mod_trace("net: %s \"%.100s\" -> lobby %s:%s", label, node, host,
+                  (out_service && *out_service) ? *out_service : port);
         return 0;
     }
     if (kind == HOST_NPLN || kind == HOST_VENDOR) {
@@ -1152,7 +1183,7 @@ static int resolve_host(const char *node, const char *service, int flags, int so
 enum { GAI_SIZE = 0x30, GAI_MAX = 16 };
 static const char kGaiMagic[8] = "MTFMPai";
 
-static void getaddrinfo_common(MtfCpu *c, const char *label) {
+static void getaddrinfo_common(MtfCpu *c, const char *label, int cpp_layout) {
     const char *node = arg_p(c, 0), *service = arg_p(c, 1);
     const uint8_t *gh = arg_p(c, 2);
     uint64_t *res_out = arg_p(c, 3);
@@ -1223,10 +1254,15 @@ static void getaddrinfo_common(MtfCpu *c, const char *label) {
         if (!a->ai_protocol) v[3] = protocol;
         memcpy(g, v, 16);
         memcpy(g + 0x10, &alen, 4);
-        p = (canon && !i) ? (uint64_t)(uintptr_t)name : 0;
-        memcpy(g + 0x18, &p, 8);
-        p = (uint64_t)(uintptr_t)sa;
-        memcpy(g + 0x20, &p, 8);
+        uint64_t p_canon = (canon && !i) ? (uint64_t)(uintptr_t)name : 0;
+        uint64_t p_addr = (uint64_t)(uintptr_t)sa;
+        if (cpp_layout) {
+            memcpy(g + 0x18, &p_addr, 8);
+            memcpy(g + 0x20, &p_canon, 8);
+        } else {
+            memcpy(g + 0x18, &p_canon, 8);
+            memcpy(g + 0x20, &p_addr, 8);
+        }
         p = (i + 1 < n) ? (uint64_t)(uintptr_t)(g + GAI_SIZE) : 0;
         memcpy(g + 0x28, &p, 8);
         alen = 16;
@@ -1239,7 +1275,8 @@ static void getaddrinfo_common(MtfCpu *c, const char *label) {
     ret_x(c, 0);
 }
 
-static void ov_getaddrinfo(MtfCpu *c) { getaddrinfo_common(c, "getaddrinfo"); }
+static void ov_getaddrinfo(MtfCpu *c) { getaddrinfo_common(c, "getaddrinfo", 0); }
+static void ov_getaddrinfo_cpp(MtfCpu *c) { getaddrinfo_common(c, "getaddrinfo(cpp)", 1); }
 
 static void ov_freeaddrinfo(MtfCpu *c) {
     uint8_t *nodes = arg_p(c, 0);
@@ -1536,7 +1573,7 @@ static const struct {
     {"getsockopt", ov_getsockopt}, {"nnsocketGetSockOpt", ov_getsockopt},
     {S "10GetSockOptEiiiPvPj", ov_getsockopt}, {S "10GetSockOptEiNS0_5LevelENS0_6OptionEPvPj", ov_getsockopt},
     {"getaddrinfo", ov_getaddrinfo}, {"nnsocketGetAddrInfo", ov_getaddrinfo},
-    {S "11GetAddrInfoEPKcS2_PK8addrinfoPPS3_", ov_getaddrinfo}, {S "11GetAddrInfoEPKcS2_PKNS0_8AddrInfoEPPS3_", ov_getaddrinfo},
+    {S "11GetAddrInfoEPKcS2_PK8addrinfoPPS3_", ov_getaddrinfo}, {S "11GetAddrInfoEPKcS2_PKNS0_8AddrInfoEPPS3_", ov_getaddrinfo_cpp},
     {"freeaddrinfo", ov_freeaddrinfo}, {"nnsocketFreeAddrInfo", ov_freeaddrinfo},
     {S "12FreeAddrInfoEP8addrinfo", ov_freeaddrinfo}, {S "12FreeAddrInfoEPNS0_8AddrInfoE", ov_freeaddrinfo},
     {"gethostbyname", ov_gethostbyname}, {"nnsocketGetHostByName", ov_gethostbyname},

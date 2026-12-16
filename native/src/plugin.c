@@ -1,5 +1,6 @@
 // MTFRecompMP: entry point called by mtf-recompiled before guest modules load.
 #include "mod.h"
+#include "plat_http.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -30,6 +31,12 @@ static void on_frame(MtfCpu *c, uint64_t frame, void *user) {
     (void)frame;
     (void)user;
     online_on_frame();
+}
+
+static void on_http_log(const char *method, const char *url, int status, size_t bytes, unsigned ms, const char *err) {
+    if (!g_cfg.verbose) return;
+    if (status > 0) mod_trace("http: %s %s -> %d (%u bytes, %u ms)", method, url, status, (unsigned)bytes, ms);
+    else mod_trace("http: %s %s -> ERR %s (%u ms)", method, url, (err && *err) ? err : "no answer", ms);
 }
 
 static void on_exit_cb(void *user) {
@@ -63,13 +70,15 @@ MTF_PLUGIN_EXPORT int mtf_plugin_init(const MtfPluginApi *api, uint32_t api_vers
     g_api = api;
     mtfmp_log_open();
     mtfmp_config_load();
+    plat_http_set_logger(on_http_log);
     i18n_start();
-    mod_log("MTFRecompMP %s on mtf-recompiled %s, game %s (slot %d, mode %s)",
+    mod_log("MTFRecompMP %s on mtf-recompiled %s, game %s (slot %d, mode %s, debug %d)",
             MTFMP_VERSION,
             api->port_version ? api->port_version : "?",
             api->game_version ? api->game_version : "?",
             g_cfg.slot,
-            mtfmp_mode_name(g_cfg.mode));
+            mtfmp_mode_name(g_cfg.mode),
+            g_cfg.verbose ? 1 : 0);
 
     if (g_cfg.mode == MTFMP_OFF) return 0;
 

@@ -231,7 +231,7 @@ static int start_locked(int quiet) {
     setting("pin", "MTFMP_PIN", pin, sizeof pin);
     if (!seatapi_name_ok(name)) {
         if (!quiet) {
-            mtfmp_notice(10, K("mtfmp.seat.choose_tag", "MTFRecompMP: choose a gamertag first (F1 -> ONLINE)."), NULL);
+            mtfmp_notice(10, K("mtfmp.seat.choose_tag", "MTFRecompMP: choose a gamertag first (F1 -> Mods)."), NULL);
         }
         return 0;
     }
@@ -258,6 +258,7 @@ static int start_locked(int quiet) {
     atomic_store(&g_ended, 0);
     g_session_id[0] = 0;
     g_session_key[0] = 0;
+    seatapi_set_mod_version(MTFMP_VERSION);
     g_thread = plat_thread_new(seat_thread, NULL);
     if (!g_thread) {
         mod_log("seat: failed to start seat thread");
@@ -290,11 +291,34 @@ void seat_stop(void) {
 }
 
 int seat_apply(void) {
+    char seat[256] = "", base[256] = "", name[SEATAPI_NAME_MAX + 1] = "", pin[SEATAPI_SECRET_MAX + 1] = "";
+    char identity[256] = "", accounts[300] = "";
+    if (setting("seat", "MTFMP_SEAT", seat, sizeof seat) && seatapi_base(seat, base, sizeof base)) {
+        setting("pin_name", "MTFMP_PIN_NAME", name, sizeof name);
+        setting("pin", "MTFMP_PIN", pin, sizeof pin);
+        setting("identity", "MTFMP_IDENTITY", identity, sizeof identity);
+        if (!seatapi_accounts_base(base, identity, accounts, sizeof accounts))
+            snprintf(accounts, sizeof accounts, "%s", base);
+    }
+
     plat_lock(&g_life);
     if (atomic_load(&g_taken) || online_lobby_fixed()) {
+        memset(pin, 0, sizeof pin);
         plat_unlock(&g_life);
         return 0;
     }
+    if (g_thread && !atomic_load(&g_ended) && base[0] && seatapi_name_ok(name)) {
+        plat_lock(&g_id_lock);
+        int same = !strcmp(g_base, base) && !strcmp(g_accounts, accounts) &&
+                   !strcmp(g_name, name) && !strcmp(g_pin, pin);
+        plat_unlock(&g_id_lock);
+        if (same) {
+            memset(pin, 0, sizeof pin);
+            plat_unlock(&g_life);
+            return 0;
+        }
+    }
+    memset(pin, 0, sizeof pin);
     stop_locked();
     g_cfg.ticket[0] = 0;
     atomic_store(&g_ready, 0);

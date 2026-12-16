@@ -523,7 +523,7 @@ int main(int argc, char **argv) {
     netsock_test_lookup("_ZN2nn6socket5CloseEi")(&c);
 
     // 8. UI registration, InfUi build, setting NULL deletion, and clean teardown
-    CHECK(g_ui_pages >= 1 && g_ui_navs >= 5 && g_ui_tabs >= 1);
+    CHECK(g_ui_pages >= 1 && g_ui_navs >= 5 && g_ui_tabs == 0);
     CHECK(g_fake_ui.setting_set(g_fake_ui.ctx, "temp_key", "val") == 1);
     CHECK(g_fake_ui.setting_set(g_fake_ui.ctx, "temp_key", NULL) == 1);
     CHECK(g_account_build_fn != NULL);
