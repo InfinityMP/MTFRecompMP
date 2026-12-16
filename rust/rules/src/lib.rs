@@ -4,7 +4,14 @@
 //! method only when the game's traffic shows it needs one, with a `lobby::testkit` test in tests/.
 
 use lobby::value::{Fields, Value};
+use std::sync::Arc;
+
+use lobby::rules::{MatchGroup, Search};
+use lobby::{NoSessionRules, SessionRules};
 use lobby::GameRules;
+
+pub mod ranked;
+pub mod store;
 
 /// MTFRecompMP's names: seat tickets start with `mtf1.`, the server reads `MTFMP_*` and keeps its files
 /// in `mtfmp-data`. Beholder and the Identity Provider know the game as `mtfrecompmp`.
@@ -23,8 +30,17 @@ fn is_any(value: &Value) -> bool {
 }
 
 /// The game's rules.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Rules;
+#[derive(Clone, Debug, Default)]
+pub struct Rules {
+    ranked: Arc<store::Store>,
+}
+
+impl Rules {
+    /// With the players' ranked profiles of `ranked` ([`store::for_command`]).
+    pub fn new(ranked: store::Store) -> Self {
+        Self { ranked: Arc::new(ranked) }
+    }
+}
 
 impl GameRules for Rules {
     // At sign-in the game sends its own user a "DeviceId" message and goes no further until a receipt for it comes
@@ -66,12 +82,41 @@ impl GameRules for Rules {
         attributes.get("MaxNum")?.as_int().and_then(|n| usize::try_from(n).ok()).filter(|n| *n > 0)
     }
 
+    /// The four ranked modes search under one config; the game's number of the mode and its players are the player's.
+    fn match_group(&self, mode: &str, attributes: &Fields) -> Option<MatchGroup> {
+        ranked::match_group(mode, attributes)
+    }
+
+    fn search_over(&self, mode: &str, search: &Search) -> bool {
+        mode == ranked::CONFIG && ranked::search_over(search)
+    }
+
+    fn session(&self, lobby: &str, mode: &str, _build: Option<&'static str>) -> Box<dyn SessionRules> {
+        if mode == ranked::CONFIG {
+            Box::new(ranked::Session::new(lobby, self.ranked.clone()))
+        } else {
+            Box::new(NoSessionRules)
+        }
+    }
+
+    fn may_write(&self, name: &str, writer: &str, ussid: u32) -> bool {
+        ranked::may_write(name, writer, ussid).unwrap_or(true)
+    }
+
+    fn sized_assignment(&self, _build: Option<&str>) -> bool {
+        true
+    }
+
     fn members_by_user(&self, _mode: &str) -> bool {
         true
     }
 
     fn room_properties(&self, _mode: &str) -> bool {
         true
+    }
+
+    fn call(&self, path: &str, user: &str, name: Option<&str>, body: &[u8], now: f64) -> Option<Result<Vec<u8>, (u32, String)>> {
+        ranked::call(&self.ranked, path, user, name, body, now)
     }
 
     // Enable document tracing until Phase 7 live game traces reveal MTF's exact tenant, modes, capacity, and docs.
@@ -91,6 +136,6 @@ mod tests {
         assert_eq!(PRODUCT.env_prefix, "MTFMP");
         assert_eq!(PRODUCT.version, include_str!("../../../VERSION").trim());
         assert!(PRODUCT.game.len() <= 24 && PRODUCT.game.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()));
-        assert!(Rules.traces_documents("play"));
+        assert!(Rules::default().traces_documents("play"));
     }
 }

@@ -953,7 +953,9 @@ version = "0.1.0"
 dependencies = [
  "lobby",
  "product",
+ "rusqlite",
  "tokio",
+ "uuid",
 ]
 
 [[package]]

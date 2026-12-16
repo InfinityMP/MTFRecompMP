@@ -1,7 +1,10 @@
 //! The MTFRecompMP server, `server` (`server.exe` on Windows): the shared NPLN server program (`npln/rust/server`, which
-//! says what its commands are) as MTFRecompMP, with the game's rules.
+//! says what its commands are) as MTFRecompMP, with the game's rules and the players' rankings (`ranked.db` beside
+//! the lobby's `server.toml`, or the file `MTFMP_RANKED_DB` names).
 
 #[tokio::main]
 async fn main() {
-    npln_server::run(mtfmp_rules::PRODUCT, std::sync::Arc::new(mtfmp_rules::Rules)).await
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let rules = mtfmp_rules::Rules::new(mtfmp_rules::store::for_command(&args));
+    npln_server::run(mtfmp_rules::PRODUCT, std::sync::Arc::new(rules)).await
 }

@@ -10,7 +10,7 @@ use mtfmp_rules::{Rules, PRODUCT};
 
 fn world(policy: Policy) -> World {
     product::install(PRODUCT);
-    World::with_rules(CoreConfig::default(), policy, Arc::new(Rules))
+    World::with_rules(CoreConfig::default(), policy, Arc::new(Rules::default()))
 }
 
 #[test]

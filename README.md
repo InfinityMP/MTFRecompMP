@@ -21,6 +21,8 @@ The mod updates itself (Stable or Alpha channel).
 
 Or build `rust/` and run `server host --public-ip <your IP>`. Use `--beholder`, `--region`, and `--privacy` for a public listing and policy; persistent custom settings (such as `[registry] reserved_names`, `[lobby] ban_enforce`, or `[lobby.policy] join_at_start_secs`) go into `server.local.toml` inside the data directory so `server host` merges them into `server.toml` on every start. `server host --help` lists every option.
 
+Ranked Match ratings and rankings are the server's own. They are in `ranked.db` in the data directory: back it up.
+
 ## Build
 
     git submodule update --init
