@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- Server: accepts sign-ins from Infinity's identity service under its new address, https://id.infinitymp.dev, as well
+  as the old one (`[identity] also_issuer`).
+- The mod is the same as 0.2.1's.
+
 ## 0.2.1
 
 - Infinity moves to infinitymp.dev: the server list comes from https://beholder.infinitymp.dev by default. A directory
