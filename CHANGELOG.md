@@ -12,7 +12,8 @@
   NobodyPlaysLonelyNow is. A server you run from this code must offer its source to its players.
 - A new About page in the mod's menu: the version, the line "Built on NobodyPlaysLonelyNow by anarqz", the license and
   links to the source.
-- Server: prints NobodyPlaysLonelyNow's attribution line at start and with `--version`.
+- Server: prints NobodyPlaysLonelyNow's attribution line at start and with `--version`, which now names the release
+  first ("MTFRecompMP server 0.2.1").
 
 ## 0.2.0
 
