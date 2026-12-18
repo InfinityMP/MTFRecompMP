@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 //! Phase 5 tests for MTFRecompMP's rules crate on the shared NPLN lobby engine (`lobby::testkit`).
 //! Expanded further once Phase 7 live game traces reveal tenant, modes, capacity, and Gamesync documents.
 

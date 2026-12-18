@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+# Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 set -euo pipefail
 
 data=${MTFMP_DATA:-/data}
@@ -26,7 +29,7 @@ if [ $# -gt 0 ]; then
 fi
 
 case ${MTFMP_ANNOUNCE:-false} in
-  [Tt]rue) beholder=${MTFMP_BEHOLDER:-https://beholder.anarqz.dev} ;;
+  [Tt]rue) beholder=${MTFMP_BEHOLDER:-https://beholder.infinitymp.dev} ;;
   [Ff]alse) beholder=none ;;
   *) fail "MTFMP_ANNOUNCE must be true or false" ;;
 esac

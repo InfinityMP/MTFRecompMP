@@ -1,4 +1,6 @@
 {
+  "mtfmp.about.license": "License (MTFRecompMP and NobodyPlaysLonelyNow):",
+  "mtfmp.about.source": "MTFRecompMP source code",
   "mtfmp.account.choose": "Choose",
   "mtfmp.account.seat": "Seat",
   "mtfmp.account.step_of": "{step} of {total}",
@@ -25,6 +27,7 @@
   "mtfmp.friends.remove": "Remove",
   "mtfmp.friends.remove_q": "Remove {name} from your friends?",
   "mtfmp.friends.send": "Send request",
+  "mtfmp.nav.about": "About",
   "mtfmp.nav.account": "Account",
   "mtfmp.nav.bug": "Report a bug",
   "mtfmp.nav.debug": "Debug mode",

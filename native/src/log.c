@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // Thread-safe logger writing <mod_dir>/mtfmp[-N].log (truncated on start, flushed per line) and,
 // for mod_log, forwarding to mtf-recompiled's log.
 #include "mod.h"

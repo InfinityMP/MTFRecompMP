@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // Host IPv4 sockets, EventFd, GetAddrInfo, sysctl (getifaddrs), and nn::nifm overrides for MTFRecompMP.
 //
 // - Wraps blocking waits in mtfmp_core_away() / mtfmp_core_back() so the 6 virtual guest cores are never starved.

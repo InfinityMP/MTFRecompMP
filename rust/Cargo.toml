@@ -4,9 +4,9 @@ resolver = "2"
 members = ["rules", "server"]
 
 [workspace.package]
-version = "0.2.0"   # = VERSION
+version = "0.2.1"   # = VERSION
 edition = "2021"
-license = "GPL-3.0-or-later"
+license = "AGPL-3.0-or-later"
 
 [workspace.dependencies]
 product = { path = "../npln/rust/product" }

@@ -1,7 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // MTFRecompMP's UI pages inside mtf-recompiled's F1 menu (extension "ui", v1).
 //
 // Wires NPLN mod-core (online/core.h, providers.h, servers.h, account.h, friends.h, update.h, bugreport.h, inf.h)
-// onto MtfUiApi / MtfUiBuilder so Account & Servers (InfUi), Friends, Updates, Bug Report, and Debug Mode live inside
+// onto MtfUiApi / MtfUiBuilder so Account & Servers (InfUi), Friends, Updates, Bug Report, Debug Mode and About live inside
 // the runtime's own overlay without adding any external launcher requirement.
 #include "mod.h"
 #include "ui_text.h"
@@ -570,6 +573,26 @@ static void debug_build(const MtfUiBuilder *b, void *user) {
     }
 }
 
+// ---- About: the version, NobodyPlaysLonelyNow's attribution line (its ADDITIONAL-TERMS.md, sections 1 and 3: verbatim,
+// untranslated, with the license and where the source is) and MTFRecompMP's own source ---------------------------------
+#define NPLN_URL "https://github.com/InfinityMP/NobodyPlaysLonelyNow"
+#define NPLN_ATTRIBUTION "Built on NobodyPlaysLonelyNow by anarqz, " NPLN_URL
+#define LICENSE_LINE "GNU AGPL-3.0-or-later + ADDITIONAL-TERMS.md"
+#define MTFMP_SOURCE_URL "https://github.com/InfinityMP/MTFRecompMP"
+
+static void about_build(const MtfUiBuilder *b, void *user) {
+    (void)user;
+    if (!b || b->size < offsetof(MtfUiBuilder, row_action) + sizeof b->row_action) return;
+    b->section(b, T(K("mtfmp.nav.about", "About")));
+    b->text(b, MTF_UI_TONE_NORMAL, "MTFRecompMP " MTFMP_VERSION);
+    b->text(b, MTF_UI_TONE_NORMAL, NPLN_ATTRIBUTION);
+    if (b->row_action(b, "about.npln", "NobodyPlaysLonelyNow", NPLN_URL, NULL)) ui_open_url_cb(NPLN_URL);
+    b->text(b, MTF_UI_TONE_DIM, T(K("mtfmp.about.license", "License (MTFRecompMP and NobodyPlaysLonelyNow):")));
+    b->text(b, MTF_UI_TONE_NORMAL, LICENSE_LINE);
+    if (b->row_action(b, "about.source", T(K("mtfmp.about.source", "MTFRecompMP source code")), MTFMP_SOURCE_URL, NULL))
+        ui_open_url_cb(MTFMP_SOURCE_URL);
+}
+
 // ---- Lifecycle -------------------------------------------------------------------------------------------------------
 static void on_ui_close(void *user) {
     (void)user;
@@ -597,7 +620,7 @@ int ui_start(void) {
     }
 
     static char dir_buf[512];
-    const char *dir = "https://beholder.anarqz.dev";
+    const char *dir = "https://beholder.infinitymp.dev";
     if (plat_getenv("MTFMP_DIRECTORY", dir_buf, sizeof dir_buf) && dir_buf[0]) dir = dir_buf;
     static OnlineProvider kProviders[1];
     kProviders[0] = (OnlineProvider){
@@ -682,6 +705,7 @@ int ui_start(void) {
         {"updates", {K("mtfmp.nav.updates", "Updates")}, updates_build},
         {"bug", {K("mtfmp.nav.bug", "Report a bug")}, bug_build},
         {"debug", {K("mtfmp.nav.debug", "Debug mode")}, debug_build},
+        {"about", {K("mtfmp.nav.about", "About")}, about_build},
     };
     for (int i = 0; i < (int)(sizeof kNav / sizeof kNav[0]); i++) {
         MtfUiNavItem e = {

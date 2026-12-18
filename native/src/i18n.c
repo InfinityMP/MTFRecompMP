@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // Localization over mtf-recompiled's "ui" extension catalogs (mods/mtfmp/i18n/<lang>.json).
 // Falls back to the inline English string when the UI extension is inactive or a key is missing.
 #include "mod.h"

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // nn::os::SwitchToFiber(nullptr): return from the current fiber back to the thread's base context via
 // mtf-recompiled's fiber_to_thread API (needed by nn::async / NPLN tasks).
 #include "mod.h"

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+# Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 """Wraps npln/mod-core/tests/fake_seat.py so GET /seat/v1/status includes a test lobbyCa PEM.
 
 usage: python -I seat_with_ca.py <fake_seat.py> <portfile>

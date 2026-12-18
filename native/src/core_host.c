@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // MTFRecompMP's side of the NPLN mod core (npln/mod-core): the symbols it leaves to the mod.
 //   - npln_tr(key, English): looks up "npln." + key in the mod's catalogs, checking printf conversions first.
 //   - mtfmp_core_log: OnlineHost.log target forwarding mod-core lines into mtfmp.log.

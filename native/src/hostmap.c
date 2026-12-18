@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // Domain classifier for DNS resolution: separates NPLN endpoints (redirected to the chosen lobby) from vendor /
 // platform domains (strictly refused) and host DNS / IPv4 literals.
 #include "mod.h"

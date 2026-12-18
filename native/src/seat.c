@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // Seat client: acquires and heartbeats a seat on the chosen server (seatapi.h), fetches its lobby CA certificate
 // and lobby endpoint, handles optional privacy/Discord gates, and releases the seat cleanly at exit.
 #include "mod.h"

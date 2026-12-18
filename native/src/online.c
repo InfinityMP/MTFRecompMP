@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // MTFRecompMP online client redirect: keeps offline / LDN behaviour untouched while dormant, and answers
 // nn::account, nn::time, nn::nsd, nn::ssl, nn::friends, and nn::err when the player chooses online play.
 #include "mod.h"

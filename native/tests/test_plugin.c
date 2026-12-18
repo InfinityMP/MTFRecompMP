@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
+// Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // MTFRecompMP Phase 4 tests: exercises mtf_plugin_init, hostmap, fiber, netsock, online redirect, seat client
 // (against fake_seat.py + seat_with_ca.py), and UI registration/build against fakes without needing a game dump.
 #ifdef _WIN32
