@@ -8,12 +8,9 @@
   server that names the new address keeps you signed in.
 - Server (Docker): an announced server lists itself on https://beholder.infinitymp.dev unless `MTFMP_BEHOLDER` says
   otherwise.
-- License: MTFRecompMP is now GNU AGPL-3.0-or-later (it was GPL-3.0-or-later), with the agreement of every author, as
-  NobodyPlaysLonelyNow is. A server you run from this code must offer its source to its players.
-- A new About page in the mod's menu: the version, the line "Built on NobodyPlaysLonelyNow by anarqz", the license and
-  links to the source.
-- Server: prints NobodyPlaysLonelyNow's attribution line at start and with `--version`, which now names the release
-  first ("MTFRecompMP server 0.2.1").
+- The license changed to AGPL-3.0-or-later.
+- A new About page in the mod's menu: the version, credits and links to the source.
+- Server: `--version` names the release first ("MTFRecompMP server 0.2.1").
 
 ## 0.2.0
 
