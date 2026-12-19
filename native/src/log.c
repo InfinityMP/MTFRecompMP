@@ -7,14 +7,17 @@
 #include "plat.h"
 
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static PlatLock g_log_lock = PLAT_LOCK_INIT;
 static FILE *g_log_file;
+static atomic_int g_log_closed;
 
 void mtfmp_log_open(void) {
+    atomic_store(&g_log_closed, 0);
     plat_lock(&g_log_lock);
     if (!g_log_file && g_api && g_api->mod_dir && *g_api->mod_dir) {
         char path[1024];
@@ -29,6 +32,7 @@ void mtfmp_log_open(void) {
 }
 
 void mtfmp_log_close(void) {
+    atomic_store(&g_log_closed, 1);
     plat_lock(&g_log_lock);
     if (g_log_file) {
         fclose(g_log_file);
@@ -38,6 +42,7 @@ void mtfmp_log_close(void) {
 }
 
 static void vwrite(int to_runtime, const char *fmt, va_list ap) {
+    if (atomic_load(&g_log_closed)) return;
     char line[2048];
     vsnprintf(line, sizeof line, fmt, ap);
     if (to_runtime) {

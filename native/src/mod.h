@@ -135,6 +135,7 @@ int fiber_install(void);
 // seat.c
 int seat_start(void);
 void seat_stop(void);
+void seat_exit(void);
 int seat_apply(void);
 int seat_ticket_wait(int ms);
 void seat_consent_given(void);

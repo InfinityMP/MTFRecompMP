@@ -45,7 +45,7 @@ static void on_http_log(const char *method, const char *url, int status, size_t 
 static void on_exit_cb(void *user) {
     (void)user;
     mod_log("shutting down");
-    if (g_cfg.mode == MTFMP_ONLINE) seat_stop();
+    if (g_cfg.mode == MTFMP_ONLINE) seat_exit();
     mtfmp_log_close();
 }
 

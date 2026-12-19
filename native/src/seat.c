@@ -117,6 +117,29 @@ static void use_lobby(const char *lobby) {
         mod_log("seat: lobby endpoint set to %s:%u", host, port);
 }
 
+static int session_copy(char *sid, size_t icap, char *skey, size_t kcap) {
+    plat_lock(&g_id_lock);
+    int has = g_session_id[0] != 0;
+    if (sid && icap) snprintf(sid, icap, "%s", g_session_id);
+    if (skey && kcap) snprintf(skey, kcap, "%s", g_session_key);
+    plat_unlock(&g_id_lock);
+    return has;
+}
+
+static int session_take(char *base, size_t bcap, char *sid, size_t icap, char *skey, size_t kcap) {
+    plat_lock(&g_id_lock);
+    int has = g_base[0] && g_session_id[0];
+    if (has) {
+        if (base && bcap) snprintf(base, bcap, "%s", g_base);
+        if (sid && icap) snprintf(sid, icap, "%s", g_session_id);
+        if (skey && kcap) snprintf(skey, kcap, "%s", g_session_key);
+        g_session_id[0] = 0;
+        g_session_key[0] = 0;
+    }
+    plat_unlock(&g_id_lock);
+    return has;
+}
+
 static int take_lobby_ca(void) {
     SeatApiStatus st;
     memset(&st, 0, sizeof st);
@@ -126,7 +149,8 @@ static int take_lobby_ca(void) {
         g_cfg.nat_port = (uint16_t)st.nat_port;
         ok = online_set_ca(st.lobby_ca);
         if (!ok) mod_log("seat: %s returned status without lobbyCa", g_base);
-        if (!g_session_id[0] && st.lobby[0]) use_lobby(st.lobby);
+        int has_session = session_copy(NULL, 0, NULL, 0);
+        if (!has_session && st.lobby[0]) use_lobby(st.lobby);
     } else {
         mod_log("seat: GET /seat/v1/status failed (%d %s)", r.status, r.code);
     }
@@ -159,20 +183,23 @@ static void seat_thread(void *arg) {
             add_friends();
             friends_at = plat_ms() + 60000;
         }
-        if (g_session_id[0] && seatapi_is_identity(g_accounts) && plat_ms() >= identity_at) {
+        char sid[80], skey[160];
+        int has_session = session_copy(sid, sizeof sid, skey, sizeof skey);
+        if (has_session && seatapi_is_identity(g_accounts) && plat_ms() >= identity_at) {
             char tok[SEATAPI_TOKEN_MAX + 1];
             SeatApiResult t = seatapi_identity_token_for(g_accounts, g_name, g_pin, g_base, tok, sizeof tok);
-            if (t.status == 200) t = seatapi_session_identity(g_base, g_session_id, g_session_key, tok);
+            if (t.status == 200) t = seatapi_session_identity(g_base, sid, skey, tok);
             memset(tok, 0, sizeof tok);
             if (t.status / 100 != 2) mod_log("seat: identity renewal failed (%d %s)", t.status, t.code);
             identity_at = plat_ms() + (t.status / 100 == 2 ? 300000 : 60000);
         }
         SeatApiView v;
         memset(&v, 0, sizeof v);
-        int joining = !g_session_id[0];
+        int joining = !has_session;
         atomic_store(&g_consent, 0);
         SeatApiResult r = joining ? seatapi_join_account(g_base, g_accounts, g_name, g_pin, &v)
-                                  : seatapi_poll(g_base, g_session_id, g_session_key, &v);
+                                  : seatapi_poll(g_base, sid, skey, &v);
+        memset(skey, 0, sizeof skey);
         int unaccepted = r.status == 403 && !strcmp(r.code, "PRIVACY_REQUIRED");
         if (!unaccepted) atomic_store(&g_ended, 0);
         if (r.status / 100 != 2) {
@@ -200,17 +227,27 @@ static void seat_thread(void *arg) {
                 atomic_store(&g_ended, 1);
                 return;
             }
-            if (r.status == 404 || r.status == 410) g_session_id[0] = 0;
+            if (r.status == 404 || r.status == 410) {
+                plat_lock(&g_id_lock);
+                g_session_id[0] = 0;
+                g_session_key[0] = 0;
+                plat_unlock(&g_id_lock);
+                has_session = 0;
+            }
             mod_log("seat: %s failed (%d %s), retrying in %u s",
-                    g_session_id[0] ? "poll" : "join", r.status, r.code, (unsigned)(backoff / 1000));
+                    has_session ? "poll" : "join", r.status, r.code, (unsigned)(backoff / 1000));
             sleep_unless_stopped(r.retry_after > 0 ? (uint32_t)r.retry_after * 1000 : backoff);
             backoff = backoff * 2 > 120000 ? 120000 : backoff * 2;
             continue;
         }
         backoff = 5000;
         if (joining) identity_at = plat_ms() + 300000;
-        if (v.session_id[0]) snprintf(g_session_id, sizeof g_session_id, "%s", v.session_id);
-        if (v.session_key[0]) snprintf(g_session_key, sizeof g_session_key, "%s", v.session_key);
+        if (!atomic_load(&g_stop) && (v.session_id[0] || v.session_key[0])) {
+            plat_lock(&g_id_lock);
+            if (v.session_id[0]) snprintf(g_session_id, sizeof g_session_id, "%s", v.session_id);
+            if (v.session_key[0]) snprintf(g_session_key, sizeof g_session_key, "%s", v.session_key);
+            plat_unlock(&g_id_lock);
+        }
         if (!strcmp(v.state, "seated") && v.ticket[0]) {
             if (!seated(&v)) {
                 sleep_unless_stopped(2000);
@@ -221,7 +258,11 @@ static void seat_thread(void *arg) {
         }
         sleep_unless_stopped(v.next_poll_ms > 0 ? (uint32_t)v.next_poll_ms : 10000);
     }
-    if (g_session_id[0]) seatapi_leave(g_base, g_session_id, g_session_key);
+    char base[256], sid[80], skey[160];
+    if (session_take(base, sizeof base, sid, sizeof sid, skey, sizeof skey)) {
+        seatapi_leave(base, sid, skey);
+        memset(skey, 0, sizeof skey);
+    }
 }
 
 static int start_locked(int quiet) {
@@ -254,14 +295,14 @@ static int start_locked(int quiet) {
     snprintf(g_accounts, sizeof g_accounts, "%s", accounts);
     snprintf(g_name, sizeof g_name, "%s", name);
     snprintf(g_pin, sizeof g_pin, "%s", pin);
+    g_session_id[0] = 0;
+    g_session_key[0] = 0;
     plat_unlock(&g_id_lock);
     memset(pin, 0, sizeof pin);
 
     atomic_store(&g_ready, 0);
     atomic_store(&g_stop, 0);
     atomic_store(&g_ended, 0);
-    g_session_id[0] = 0;
-    g_session_key[0] = 0;
     seatapi_set_mod_version(MTFMP_VERSION);
     g_thread = plat_thread_new(seat_thread, NULL);
     if (!g_thread) {
@@ -292,6 +333,18 @@ void seat_stop(void) {
     plat_lock(&g_life);
     stop_locked();
     plat_unlock(&g_life);
+}
+
+void seat_exit(void) {
+    atomic_store(&g_stop, 1);
+    atomic_store(&g_active, 0);
+    char base[256], sid[80], skey[160];
+    if (session_take(base, sizeof base, sid, sizeof sid, skey, sizeof skey)) {
+        seatapi_set_timeout_ms(800);
+        seatapi_leave(base, sid, skey);
+        seatapi_set_timeout_ms(0);
+        memset(skey, 0, sizeof skey);
+    }
 }
 
 int seat_apply(void) {

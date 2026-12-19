@@ -19,6 +19,7 @@
 #include "online/store.h"
 #include "online/update.h"
 #include "plat.h"
+#include "seatapi.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -597,10 +598,15 @@ static void about_build(const MtfUiBuilder *b, void *user) {
 static void on_ui_close(void *user) {
     (void)user;
     atomic_store(&g_nav_ready, 0);
-    friends_stop();
-    online_core_stop();
     atomic_store(&g_ui, NULL);
     i18n_closed();
+    char base[300] = "", token[160] = "";
+    if (friends_presence(base, sizeof base, token, sizeof token)) {
+        seatapi_set_timeout_ms(800);
+        seatapi_presence_end(base, token);
+        seatapi_set_timeout_ms(0);
+    }
+    memset(token, 0, sizeof token);
 }
 
 static int table_ok(const MtfUiApi *ui) {
