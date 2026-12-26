@@ -26,11 +26,15 @@ Ranked Match ratings and rankings are the server's own. They are in `ranked.db` 
 ## Build
 
     git submodule update --init
+    rustup target add x86_64-unknown-linux-gnu
+    cargo install cargo-zigbuild
     python native/build_plugin.py --test
     python native/build_plugin.py --target all --package
     cargo build --release --manifest-path rust/Cargo.toml
 
-Zig 0.15 builds the mod for Windows and Linux from one machine. The server is Rust on the shared
+Zig 0.15 builds the mod for Windows and Linux from one Windows PC, and Rust builds Infinity's library
+([infinity-sdk](https://github.com/InfinityMP/infinity-sdk)) for it. `--test` also has made-up players meet on this mod's
+server, with a whole Infinity on your computer. The server is Rust on the shared
 [NobodyPlaysLonelyNow](https://github.com/InfinityMP/NobodyPlaysLonelyNow) engine.
 
 ## Rules

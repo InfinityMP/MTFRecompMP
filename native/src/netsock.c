@@ -1455,7 +1455,7 @@ static uint32_t host_ipv4(void) {
 static int nifm_online_active(void) {
     if (g_cfg.mode != MTFMP_ONLINE) return g_cfg.mode == MTFMP_TRACE && g_cfg.net;
     return online_engaged() || g_cfg.server_set || g_cfg.ticket[0] ||
-           seat_status(NULL, 0, NULL, 0) != SEAT_NONE;
+           seat_status(NULL, 0, NULL, 0, NULL, 0) != SEAT_NONE;
 }
 
 static void ov_nifm_avail(MtfCpu *c) {

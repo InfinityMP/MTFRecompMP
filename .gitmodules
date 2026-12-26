@@ -1,3 +1,6 @@
 [submodule "npln"]
 	path = npln
 	url = https://github.com/InfinityMP/NobodyPlaysLonelyNow.git
+[submodule "infinity-sdk"]
+	path = infinity-sdk
+	url = https://github.com/InfinityMP/infinity-sdk

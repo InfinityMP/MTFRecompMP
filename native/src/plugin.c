@@ -2,7 +2,7 @@
 // Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
 // Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
 // MTFRecompMP: entry point called by mtf-recompiled before guest modules load.
-#include "mod.h"
+#include "net.h"
 #include "plat_http.h"
 
 #include <stdio.h>
@@ -45,7 +45,10 @@ static void on_http_log(const char *method, const char *url, int status, size_t 
 static void on_exit_cb(void *user) {
     (void)user;
     mod_log("shutting down");
-    if (g_cfg.mode == MTFMP_ONLINE) seat_exit();
+    if (g_cfg.mode == MTFMP_ONLINE) {
+        seat_exit();
+        net_stop();
+    }
     mtfmp_log_close();
 }
 
@@ -105,6 +108,9 @@ MTF_PLUGIN_EXPORT int mtf_plugin_init(const MtfPluginApi *api, uint32_t api_vers
     if (MTF_PLUGIN_HAS(api, on_exit) && api->on_exit) api->on_exit(on_exit_cb, NULL);
 
     ui_start();
-    if (g_cfg.mode == MTFMP_ONLINE) seat_start();
+    if (g_cfg.mode == MTFMP_ONLINE) {
+        net_start();
+        seat_start();
+    }
     return 0;
 }

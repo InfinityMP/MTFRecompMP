@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 the MTFRecompMP contributors. Part of MTFRecompMP: https://github.com/InfinityMP/MTFRecompMP
 // Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPlaysLonelyNow (AGPL-3.0-or-later + ADDITIONAL-TERMS.md)
-// MTFRecompMP's side of the NPLN mod core (npln/mod-core): the symbols it leaves to the mod.
-//   - npln_tr(key, English): looks up "npln." + key in the mod's catalogs, checking printf conversions first.
-//   - mtfmp_core_log: OnlineHost.log target forwarding mod-core lines into mtfmp.log.
+// Two helpers for the code that the mod takes from elsewhere: its log, and whether a translation has the same % parts as
+// the English text.
 #include "mod.h"
 
 #include <stdio.h>
@@ -30,13 +29,6 @@ int mod_same_conversions(const char *text, const char *en) {
         if (a != b || strncmp(text, en, a)) return 0;
         text += a, en += b;
     }
-}
-
-const char *npln_tr(const char *key, const char *en) {
-    char full[64];
-    if (!key || (size_t)snprintf(full, sizeof full, "npln.%s", key) >= sizeof full) return en;
-    const char *text = mod_tr(full, en);
-    return text && (text == en || mod_same_conversions(text, en)) ? text : en;
 }
 
 void mtfmp_core_log(void *ctx, const char *line) {

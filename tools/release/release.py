@@ -6,7 +6,8 @@
 
     python tools/release/release.py [--zig PATH] [--skip-tests]
 
-SHA256SUMS's first line is "# mtfmp <version>"; the mod core's updater checks the zip against it.
+SHA256SUMS's first line is "# mtfmp <version>"; the updater checks the zip against it. There is no release without the
+mod's App ID (APP_ID in native/build_plugin.py): Infinity would sign nobody in.
 .github/workflows/release.yml runs this for a tag.
 """
 import argparse
@@ -17,6 +18,8 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "native"))
+import build_plugin  # noqa: E402
 BUILD = ROOT / "native" / "build"
 
 
@@ -25,6 +28,8 @@ def main():
     ap.add_argument("--zig")
     ap.add_argument("--skip-tests", action="store_true")
     a = ap.parse_args()
+    if not build_plugin.APP_ID.startswith(f"app_{build_plugin.GAME_ID}_"):
+        sys.exit("no release: APP_ID in native/build_plugin.py is not the App ID from Infinity's site")
     v = (ROOT / "VERSION").read_text().strip()
     zig = ["--zig", a.zig] if a.zig else []
     py = [sys.executable, "-X", "utf8", str(ROOT / "native" / "build_plugin.py")]

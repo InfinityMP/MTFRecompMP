@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- Sign in with your Infinity account: through the Infinity Launcher you are signed in already, and without it once with
+  Discord on the Account page. It is the same gamertag as before, with its friends, ratings and rankings.
+- Invite friends to the server you play on, and join them on theirs, from the Friends page.
+- A new player gets the nearest server that answers, and can choose another one at any time.
+- Servers that keep gamertags and PINs of their own work as before. A PIN is only ever sent to the server it is for.
+- Needs nothing new from a server, and 0.2.2 can still be used: both play together. After going back to 0.2.2, its
+  account is where it was.
+- The mod's folder has a new file, infinity.dll (Linux: libinfinity.so): Infinity's library.
+- Server: built on npln-protocol, and it takes an Infinity sign-in only when it was made for this game.
+
 ## 0.2.2
 
 - Server: accepts sign-ins from Infinity's identity service under its new address, https://id.infinitymp.dev, as well

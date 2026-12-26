@@ -11,6 +11,9 @@ Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPla
   `npln/ADDITIONAL-TERMS.md`. The mod links its mod core (`npln/mod-core`) under the mod core's additional permission
   (section 3 of those terms). The mod shows the attribution line, the license and where the source is on its About
   page, and the server prints it at start and with `--version`.
+- `infinity-sdk/` is the Infinity SDK (https://github.com/InfinityMP/infinity-sdk), a git submodule, under its own license.
+  The mod is built with its `parts/`, and its library is in the mod's folder with the licenses of everything in it
+  (`infinity-licenses.txt`).
 - `rust/`, `deploy/docker/`, `compose.yaml`, `.env.example`, `.github/workflows/release.yml`, `tools/release/` and
   `native/build_plugin.py` come from the NobodyPlaysLonelyNow `recomp-online-mod` skill's template.
 - `native/src/mtf_plugin.h` and `native/src/mtf_ui.h` are vendored from mtf-recompiled

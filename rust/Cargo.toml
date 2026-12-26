@@ -5,7 +5,7 @@ resolver = "2"
 members = ["rules", "server"]
 
 [workspace.package]
-version = "0.2.2"   # = VERSION
+version = "0.3.0"   # = VERSION
 edition = "2021"
 license = "AGPL-3.0-or-later"
 

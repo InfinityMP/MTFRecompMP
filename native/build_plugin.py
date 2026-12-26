@@ -8,12 +8,14 @@
     python native/build_plugin.py --test
 
 Writes native/build/mods/mtfmp/ (mod.json, plugin/mtfmp.dll|libmtfmp.so, i18n/<lang>.json, assets/, hooks.txt,
-CHANGELOG.md, and the mod's updater) and, with --package, native/build/mtfmp-mod-<VERSION>.zip, which extracts into
+CHANGELOG.md, the mod's updater and Infinity's library) and, with --package, native/build/mtfmp-mod-<VERSION>.zip, which extracts into
 mtf-recompiled's mods folder and is the asset the updater downloads. --install copies the mod folder into
-GAMEDIR/mods/. --test builds and runs native/tests/test_plugin.c against a fake runtime and fake_seat.py.
+GAMEDIR/mods/. --test builds and runs native/tests/test_plugin.c against a fake runtime and fake_seat.py, and
+native/tests/online.py, which has two players meet on this mod's own server with a whole Infinity on this computer.
 
-The game-independent modules are the NPLN mod core's (npln/mod-core, a git submodule: git submodule update --init),
-compiled into the same library as MTFRecompMP (PRODUCT). Needs Zig 0.15+.
+Two git submodules (git submodule update --init): infinity-sdk, the player's account, friends, server list, updater and bug
+report; and npln/mod-core, the client of the seat server. Needs Zig 0.15+ and Rust, and for the Linux library
+cargo-zigbuild (cargo install cargo-zigbuild) and rustup target add x86_64-unknown-linux-gnu.
 """
 import argparse
 import json
@@ -35,17 +37,25 @@ I18N = PACKAGE / "i18n"
 CORE_DIR = ROOT / "npln" / "mod-core"
 if not (CORE_DIR / "modcore.py").exists():
     sys.exit("npln/mod-core is not here: git submodule update --init")
+SDK = ROOT / "infinity-sdk"
+if not (SDK / "parts" / "parts.py").exists():
+    sys.exit("infinity-sdk is not here: git submodule update --init")
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(CORE_DIR))
+sys.path[:0] = [str(CORE_DIR), str(SDK / "parts")]
 import modcore  # noqa: E402
+import parts  # noqa: E402
 
 MOD_ID = "mtfmp"
-GAME_ID = "mtfrecompmp"          # at Beholder and the Identity Provider (no hyphens)
+GAME_ID = "mtfrecompmp"          # at Infinity
+# The App ID of the mod's app on Infinity's site, app_mtfrecompmp_...: no secret. The game's id alone does for infinity-dev,
+# not for Infinity: release.py makes no release with it.
+APP_ID = GAME_ID
 MOD_NAME = "MTFRecompMP"
 MOD_REPO = "InfinityMP/MTFRecompMP"   # the updater's GitHub repo
 RUNTIME_NAME = "mtf-recompiled"
 ENV = "MTFMP"
-PRODUCT = modcore.product_defines(id=MOD_ID, name=MOD_NAME, repo=MOD_REPO, env=ENV, runtime=RUNTIME_NAME, game=GAME_ID)
+PRODUCT = [*modcore.product_defines(id=MOD_ID, name=MOD_NAME, repo=MOD_REPO, env=ENV, runtime=RUNTIME_NAME, game=GAME_ID),
+           *parts.defines(id=MOD_ID, name=MOD_NAME, repo=MOD_REPO, env=ENV), f'-D{ENV}_APP_ID="{APP_ID}"']
 
 SOURCES = [
     "plugin.c",
@@ -54,6 +64,9 @@ SOURCES = [
     "i18n.c",
     "core_host.c",
     "ui.c",
+    "ui_online.c",
+    "net.c",
+    "own.c",
     "hostmap.c",
     "fiber.c",
     "seat.c",
@@ -64,7 +77,18 @@ SOURCES = [
 # Linux: glibc 2.31, so the library also loads on older distributions and container runtimes.
 TARGETS = {"windows": ("x86_64-windows-gnu", f"{MOD_ID}.dll"), "linux": ("x86_64-linux-gnu.2.31", f"lib{MOD_ID}.so")}
 WARN = ["-Wall", "-Wextra", "-Werror", "-std=c11"]
-INCLUDE = ["-I", str(SRC), "-I", str(modcore.SRC)]
+INCLUDE = ["-I", str(SRC), "-I", str(modcore.SRC), "-I", str(SDK / "include"), "-I", str(SDK / "parts" / "include")]
+# What is taken of the mod core: the seat server's client, and the system layer under it
+SEAT_CLIENT = {
+    "windows": (["seatapi.c", "plat_win.c", "plat_http_win.c", "plat_files_win.c", "plat_secret_win.c"], ["-lws2_32", "-lwinhttp", "-lcrypt32"]),
+    "linux": (["seatapi.c", "plat_posix.c", "plat_http_posix.c", "plat_files_posix.c", "plat_secret_posix.c"], ["-lpthread", "-ldl"]),
+}
+# Infinity's library: Rust's target, how cargo names it, and the file in the mod's folder. Not in plugin/: the runtime
+# loads whatever is in there as a plugin.
+LIBRARY = {
+    "windows": ("x86_64-pc-windows-msvc", "infinity.dll"),
+    "linux": ("x86_64-unknown-linux-gnu.2.31", "libinfinity.so"),
+}
 
 C_STRING = r'"(?:[^"\\\n]|\\.)*"'
 MOD_KEY_RE = re.compile(rf'\bK\(\s*({C_STRING})\s*,\s*((?:{C_STRING}\s*)+)\)')
@@ -75,9 +99,57 @@ def version():
     return (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
 
+def library_licenses(out):
+    """What Infinity's library is made of, with everybody's license texts: into one file beside it."""
+    crates = {}
+    for triple in ("x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"):
+        said = subprocess.run(["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", triple],
+                              check=True, cwd=SDK, stdout=subprocess.PIPE).stdout
+        meta = json.loads(said)
+        packages = {p["id"]: p for p in meta["packages"]}
+        nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
+        todo = [i for i, p in packages.items() if p["name"] == "infinity"]
+        while todo:
+            i = todo.pop()
+            if i in crates:
+                continue
+            crates[i] = packages[i]
+            todo += [d["pkg"] for d in nodes[i]["deps"] if any(k["kind"] is None for k in d["dep_kinds"])]
+    lines, texts = [], {}
+    for p in sorted(crates.values(), key=lambda p: (p["name"], p["version"])):
+        folder = pathlib.Path(p["manifest_path"]).parent
+        files = [f for f in sorted(folder.iterdir()) if f.is_file() and re.match(r"(?i)(licen[cs]e|copying|notice|unlicense)", f.name)]
+        if not files and p["source"] is None or "git+" in (p["source"] or ""):   # one of a repository's: its license is at the top
+            up = next((d for d in folder.parents if (d / "LICENSE").exists()), None)
+            files = files or ([up / "LICENSE"] if up else [])
+        named = f"{p['name']} {p['version']}"
+        lines.append(f"{named}: {p['license'] or 'see its text'}" + (f", {p['repository']}" if p["repository"] else ""))
+        for f in files:
+            texts.setdefault(f.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").strip(), []).append(named)
+    said = ["Infinity's library (infinity.dll, libinfinity.so) is built from these:", "", *lines]
+    for text, of in texts.items():
+        said += ["", "=" * 100, ", ".join(dict.fromkeys(of)), "=" * 100, "", text]
+    out.write_text("\n".join(said) + "\n", encoding="utf-8", newline="\n")
+    print(f"licenses: {len(crates)} crates, {len(texts)} texts", flush=True)
+
+
 def core_sources(target):
-    plat, libs = modcore.PLAT[target]
-    return [str(modcore.SRC / s) for s in modcore.SOURCES + plat], libs
+    client, libs = SEAT_CLIENT[target]
+    system = parts.SYSTEM[target]
+    optional = [s for part in ("page", "update", "report") for s in parts.PARTS[part]]
+    sources = [modcore.SRC / s for s in client] + [SDK / "parts" / s for s in [*optional, *system["sources"], *system["http"]]]
+    return [str(s) for s in sources], list(dict.fromkeys(libs + system["link"]))
+
+
+def build_library(zig, target):
+    """Infinity's library from the SDK's source, into rust/target with the server's build. Returns the file."""
+    triple, name = LIBRARY[target]
+    tool = ["cargo", "zigbuild"] if target == "linux" else ["cargo", "build"]
+    env = dict(os.environ, CARGO_ZIGBUILD_ZIG_PATH=str(zig))
+    cmd = [*tool, "--release", "--locked", "-p", "infinity", "--target", triple, "--target-dir", str(ROOT / "rust" / "target")]
+    print("+", " ".join(cmd), flush=True)
+    subprocess.run(cmd, check=True, cwd=SDK, env=env)   # in its own folder: .cargo/config.toml is there
+    return ROOT / "rust" / "target" / triple.removesuffix(".2.31") / "release" / name
 
 
 def mod_dir():
@@ -104,10 +176,8 @@ def source_mod_texts():
 
 
 def check_and_merge_catalogs(out_i18n: pathlib.Path | None = None):
-    problems = modcore.check_catalog()
-    if problems:
-        sys.exit("\n".join(f"npln catalog: {line}" for line in problems))
-
+    if parts.check_texts():
+        sys.exit(1)
     texts = source_mod_texts()
     en_path = I18N / "en.json"
     if not en_path.exists():
@@ -141,9 +211,7 @@ def check_and_merge_catalogs(out_i18n: pathlib.Path | None = None):
         out_i18n.mkdir(parents=True, exist_ok=True)
         for lang in langs:
             merged = {}
-            core_cat = json.loads((modcore.I18N / f"{lang}.json").read_text(encoding="utf-8"))
-            for k, v in core_cat.items():
-                merged[f"npln.{k}"] = v
+            merged.update(json.loads((SDK / "parts" / "texts" / f"{lang}.json").read_text(encoding="utf-8")))   # infinity.*
             local_path = I18N / f"{lang}.json"
             local_cat = json.loads(local_path.read_text(encoding="utf-8")) if local_path.exists() else {}
             for k, en_val in en.items():
@@ -174,14 +242,14 @@ def build(zig, target, debug):
 
 
 def build_updater(zig, target):
-    triple, ext, extra = modcore.UPDATER_TARGETS[target]
+    triple, ext, extra = parts.UPDATER_TARGETS[target]
     out = mod_dir() / f"{MOD_ID}-updater{ext}"
     out.parent.mkdir(parents=True, exist_ok=True)
-    run(modcore.updater_command(zig, out, triple, extra, PRODUCT))
+    run(parts.updater_command(zig, out, triple, extra, parts.defines(id=MOD_ID, name=MOD_NAME, repo=MOD_REPO, env=ENV)))
     for junk in mod_dir().glob("*.pdb"):
         junk.unlink()
     if target == "linux":
-        (mod_dir() / f"{MOD_ID}-updater.sh").write_bytes(modcore.UPDATER_SH.read_bytes().replace(b"\r\n", b"\n"))
+        (mod_dir() / f"{MOD_ID}-updater.sh").write_bytes((SDK / "parts" / "updater" / "updater.sh").read_bytes().replace(b"\r\n", b"\n"))
     print("built", out, out.stat().st_size, "bytes", flush=True)
 
 
@@ -205,7 +273,7 @@ def write_manifest():
 
 def copy_package():
     n_langs, n_keys = check_and_merge_catalogs(mod_dir() / "i18n")
-    print(f"catalogs: staged {n_langs} languages ({n_keys} mod keys + npln.*)", flush=True)
+    print(f"catalogs: staged {n_langs} languages ({n_keys} mod keys + infinity.*)", flush=True)
     assets = PACKAGE / "assets"
     if assets.exists():
         shutil.copytree(assets, mod_dir() / "assets", dirs_exist_ok=True)
@@ -234,15 +302,15 @@ def test(zig):
     n_langs, n_keys = check_and_merge_catalogs()
     print(f"catalogs: OK ({n_langs} languages, {n_keys} mod keys)", flush=True)
     target = "windows" if sys.platform == "win32" else "linux"
-    plat, libs = modcore.PLAT[target]
+    core, libs = core_sources(target)
     out = BUILD / "tests" / ("test_plugin.exe" if target == "windows" else "test_plugin")
     out.parent.mkdir(parents=True, exist_ok=True)
     tests = [HERE / "tests" / "test_plugin.c"]
     cmd = [zig, "cc", "-O1", "-g", *WARN, *INCLUDE, *PRODUCT, "-DMTFMP_TESTING",
            f'-D{ENV}_VERSION="{version()}"', "-o", out, *tests,
-           *[SRC / s for s in SOURCES], *[modcore.SRC / s for s in modcore.SOURCES + plat]]
+           *[SRC / s for s in SOURCES], *core]
     if target == "linux":
-        cmd += ["-D_GNU_SOURCE=", "-lpthread", "-ldl"]
+        cmd += ["-D_GNU_SOURCE="]
     run(cmd + libs)
 
     with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as side:
@@ -254,6 +322,10 @@ def test(zig):
         try:
             modcore.wait_portfile(portfile, seat, "fake_seat.py")
             env = dict(os.environ, NO_PROXY="127.0.0.1", no_proxy="127.0.0.1", TEMP=tmp, TMP=tmp, TMPDIR=tmp)
+            # never the real Infinity, nor the accounts of whoever runs this
+            env.update(INFINITY_ACCOUNTS_DIR=str(pathlib.Path(tmp) / "accounts"), INFINITY_IDENTITY="http://127.0.0.1:9",
+                       INFINITY_BEHOLDER="http://127.0.0.1:9", INFINITY_RECORDS="http://127.0.0.1:9")
+            env.pop("INFINITY_PLAY", None)
             env.pop("MTFMP_DIRECTORY", None)
             env.pop("MTFMP_UPDATE_API", None)
             env.pop("MTFMP_DATA_DIR", None)
@@ -267,6 +339,18 @@ def test(zig):
         finally:
             seat.kill()
             seat.wait()
+
+    # The same program with the real library, on this mod's server and a whole Infinity on this computer
+    library = build_library(zig, target)
+    exe = ".exe" if target == "windows" else ""
+    builds = ROOT / "rust" / "target"
+    for cwd, package in ((SDK, "infinity-dev"), (ROOT / "rust", "mtfmp-server")):
+        cmd = ["cargo", "build", "--locked", "-p", package, "--target-dir", str(builds)]
+        print("+", " ".join(cmd), flush=True)
+        subprocess.run(cmd, check=True, cwd=cwd)
+    sys.path.insert(0, str(HERE / "tests"))
+    import online
+    online.run(out, library, builds / "debug" / f"server{exe}", builds / "debug" / f"infinity-dev{exe}")
 
 
 def main():
@@ -287,6 +371,8 @@ def main():
     for t in (["windows", "linux"] if a.target == "all" else [a.target]):
         build(zig, t, a.debug)
         build_updater(zig, t)
+        shutil.copy2(build_library(zig, t), mod_dir() / LIBRARY[t][1])
+    library_licenses(mod_dir() / "infinity-licenses.txt")
     write_manifest()
     copy_package()
     if a.package:

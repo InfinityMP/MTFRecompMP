@@ -93,7 +93,6 @@ void mod_trace(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 // core_host.c
 int mod_same_conversions(const char *text, const char *en);
-const char *npln_tr(const char *key, const char *en) __attribute__((format_arg(2)));
 void mtfmp_core_log(void *ctx, const char *line);
 
 // i18n.c
@@ -116,8 +115,9 @@ const MtfUiApi *ui_api(void);
 int ui_open_online(void);
 void ui_close(void);
 void ui_invalidate(void);
-int ui_online_ready(void);
 uint64_t ui_seen(void);
+void ui_open_url(const char *url);
+void ui_friends_waiting(int n);   // requests and invitations: the number on the Friends entry
 
 // hostmap.c
 typedef enum {
@@ -136,14 +136,13 @@ int fiber_install(void);
 int seat_start(void);
 void seat_stop(void);
 void seat_exit(void);
-int seat_apply(void);
+int seat_apply(void);           // the settings or the account changed: 1 a new seat is asked for, 0 nothing to do, -1 not now
 int seat_ticket_wait(int ms);
-void seat_consent_given(void);
 int seat_gamertag(char *out, size_t cap);
-int seat_credentials(char *server, size_t scap, char *accounts, size_t acap, char *name, size_t ncap, char *pin,
-                     size_t pcap);
-enum { SEAT_NONE, SEAT_WAITING, SEAT_SEATED, SEAT_REFUSED };
-int seat_status(char *base, size_t bcap, char *name, size_t ncap);
+enum { SEAT_NONE, SEAT_WAITING, SEAT_SEATED, SEAT_REFUSED, SEAT_NO_PLAYER };   // NO_PLAYER: nobody is signed in
+int seat_status(char *base, size_t bcap, char *name, size_t ncap, char *why, size_t wcap);
+enum { SEAT_KIND_UNKNOWN, SEAT_KIND_INFINITY, SEAT_KIND_OWN };   // whose accounts the server in use takes
+int seat_kind(void);
 
 // netsock.c
 int netsock_install(void);

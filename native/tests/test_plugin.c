@@ -9,7 +9,7 @@
 #include <arpa/inet.h>
 #endif
 
-#include "mod.h"
+#include "net.h"
 #include "plat.h"
 
 #include <stdarg.h>
@@ -47,7 +47,7 @@ static void *g_frame_user;
 static void (*g_exit_cb)(void *);
 static void *g_exit_user;
 
-static struct { char k[64], v[1024]; } g_settings[32];
+static struct { char k[64], v[1024]; } g_settings[96];
 static int g_nsettings;
 static struct { char name[128]; MtfGuestFn fn; } g_overrides[512];
 static int g_noverrides;
@@ -158,7 +158,7 @@ static int fake_setting_set(const char *k, const char *v) {
             return 1;
         }
     }
-    if (g_nsettings < 32) {
+    if (g_nsettings < 96) {
         snprintf(g_settings[g_nsettings].k, sizeof g_settings[0].k, "%s", k);
         snprintf(g_settings[g_nsettings].v, sizeof g_settings[0].v, "%s", v ? v : "");
         g_nsettings++;
@@ -169,7 +169,7 @@ static int fake_setting_set(const char *k, const char *v) {
 
 // ---- Fake MtfUiApi & MtfUiBuilder
 static int g_ui_pages, g_ui_navs, g_ui_tabs, g_ui_headings;
-static MtfUiBuildFn g_account_build_fn;
+static MtfUiBuildFn g_account_build_fn, g_friends_build_fn;
 static void *g_account_build_user;
 static void (*g_ui_close_cb)(void *);
 static void *g_ui_close_user;
@@ -184,6 +184,7 @@ static int ui_nav_item(void *ctx, const MtfUiNavItem *item) {
         g_account_build_fn = item->build;
         g_account_build_user = item->user;
     }
+    if (item && item->id && !strcmp(item->id, "friends") && item->build) g_friends_build_fn = item->build;
     return 1;
 }
 static int ui_tab(void *ctx, const MtfUiTab *t) { (void)ctx; (void)t; g_ui_tabs++; return 1; }
@@ -227,29 +228,53 @@ static MtfUiApi g_fake_ui = {
     .open_entry = ui_open_entry,
 };
 
-static void b_section(const MtfUiBuilder *b, const char *t) { (void)b; (void)t; }
-static void b_text(const MtfUiBuilder *b, uint32_t tone, const char *t) { (void)b; (void)tone; (void)t; }
-static void b_busy(const MtfUiBuilder *b, const char *t) { (void)b; (void)t; }
+// What a page says goes to g_said; a button named g_press ("inv.*": the first of those) is pressed once; a field named
+// in g_fill gets its text.
+static char g_said[65536];
+static const char *g_press;
+static struct { const char *id, *text; } g_fill[4];
+static void say(const char *t) {
+    size_t n = strlen(g_said);
+    if (t) snprintf(g_said + n, sizeof g_said - n, "%s\n", t);
+}
+static int pressed(const char *id) {
+    size_t n = g_press ? strlen(g_press) : 0;
+    if (!n || (g_press[n - 1] == '*' ? strncmp(id, g_press, n - 1) : strcmp(id, g_press))) return 0;
+    g_press = NULL;
+    return 1;
+}
+static int filled(const char *id, char *buf, int cap) {
+    for (int i = 0; i < 4; i++)
+        if (g_fill[i].id && !strcmp(g_fill[i].id, id)) {
+            snprintf(buf, (size_t)cap, "%s", g_fill[i].text);
+            return 1;
+        }
+    return 0;
+}
+static void b_section(const MtfUiBuilder *b, const char *t) { (void)b; say(t); }
+static void b_text(const MtfUiBuilder *b, uint32_t tone, const char *t) { (void)b; (void)tone; say(t); }
+static void b_busy(const MtfUiBuilder *b, const char *t) { (void)b; say(t); }
 static void b_spacer(const MtfUiBuilder *b, float h) { (void)b; (void)h; }
 static void b_disabled(const MtfUiBuilder *b, int on) { (void)b; (void)on; }
 static int b_toggle(const MtfUiBuilder *b, const char *id, const char *l, const char *d, int *on) { (void)b; (void)id; (void)l; (void)d; (void)on; return 0; }
 static int b_choice(const MtfUiBuilder *b, const char *id, const char *l, const char *d, const char *const *n, int cnt, int *cur) { (void)b; (void)id; (void)l; (void)d; (void)n; (void)cnt; (void)cur; return 0; }
-static int b_text2(const MtfUiBuilder *b, const char *id, const char *l, const char *h, char *buf, int cap, const MtfUiTextRule *r) { (void)b; (void)id; (void)l; (void)h; (void)buf; (void)cap; (void)r; return 0; }
+static int b_text2(const MtfUiBuilder *b, const char *id, const char *l, const char *h, char *buf, int cap, const MtfUiTextRule *r) { (void)b; (void)h; (void)r; say(l); return filled(id, buf, cap); }
+static int b_text1(const MtfUiBuilder *b, const char *id, const char *l, const char *h, char *buf, int cap, uint32_t f) { (void)b; (void)h; (void)f; say(l); return filled(id, buf, cap); }
 static int b_action(const MtfUiBuilder *b, const char *id, const char *l, const char *v, const char *d) { (void)b; (void)id; (void)l; (void)v; (void)d; return 0; }
-static int b_button(const MtfUiBuilder *b, const char *id, const char *l, uint32_t s) { (void)b; (void)id; (void)l; (void)s; return 0; }
+static int b_button(const MtfUiBuilder *b, const char *id, const char *l, uint32_t s) { (void)b; (void)s; say(l); return pressed(id); }
 static int b_card(const MtfUiBuilder *b, const char *id, const char *t, const char *txt, const MtfUiIcon *ic, uint32_t tone) { (void)b; (void)id; (void)t; (void)txt; (void)ic; (void)tone; return 0; }
 static void b_lbegin(const MtfUiBuilder *b, const char *id, const char *e) { (void)b; (void)id; (void)e; }
-static int b_litem(const MtfUiBuilder *b, const char *id, const char *t, const char *det, const MtfUiIcon *ic, int32_t bg, const char *const *a, int n) { (void)b; (void)id; (void)t; (void)det; (void)ic; (void)bg; (void)a; (void)n; return 0; }
-static int b_litem2(const MtfUiBuilder *b, const MtfUiListItem *it) { (void)b; (void)it; return 0; }
+static int b_litem(const MtfUiBuilder *b, const char *id, const char *t, const char *det, const MtfUiIcon *ic, int32_t bg, const char *const *a, int n) { (void)b; (void)ic; (void)bg; (void)a; say(t); say(det); return n > 0 && pressed(id); }
+static int b_litem2(const MtfUiBuilder *b, const MtfUiListItem *it) { (void)b; say(it->title); say(it->detail); if (it->n_actions > 0) say(it->actions[0]); return it->n_actions > 0 && pressed(it->id); }
 static void b_lend(const MtfUiBuilder *b) { (void)b; }
 static void b_progress(const MtfUiBuilder *b, const char *l, float f, const char *t, uint32_t tone) { (void)b; (void)l; (void)f; (void)t; (void)tone; }
-static int b_ask(const MtfUiBuilder *b, const char *id, const char *t, const char *txt, const char *const *a, int n, uint32_t s) { (void)b; (void)id; (void)t; (void)txt; (void)a; (void)n; (void)s; return 0; }
+static int b_ask(const MtfUiBuilder *b, const char *id, const char *t, const char *txt, const char *const *a, int n, uint32_t s) { (void)b; (void)txt; (void)a; (void)n; (void)s; say(t); return pressed(id); }
 static void b_doc(const MtfUiBuilder *b, const char *id) { (void)b; (void)id; }
 static const char *b_tr(const MtfUiBuilder *b, const char *k, const char *en) { (void)b; (void)k; return en; }
 static const char *b_trf(const MtfUiBuilder *b, const char *k, const char *en, const char *const *n, const char *const *v, int cnt) { (void)b; (void)k; (void)n; (void)v; (void)cnt; return en; }
 static void b_col(const MtfUiBuilder *b, const MtfUiColumn *c) { (void)b; (void)c; }
 static void b_cols_end(const MtfUiBuilder *b) { (void)b; }
-static void b_heading(const MtfUiBuilder *b, const char *t) { (void)b; (void)t; g_ui_headings++; }
+static void b_heading(const MtfUiBuilder *b, const char *t) { (void)b; say(t); g_ui_headings++; }
 
 static MtfUiBuilder g_fake_builder = {
     .size = sizeof g_fake_builder,
@@ -265,6 +290,7 @@ static MtfUiBuilder g_fake_builder = {
     .disabled = b_disabled,
     .row_toggle = b_toggle,
     .row_choice = b_choice,
+    .row_text = b_text1,
     .row_action = b_action,
     .button = b_button,
     .card = b_card,
@@ -329,7 +355,148 @@ static MtfPluginApi make_fake_api(const char *game_version) {
     return api;
 }
 
+// Builds the page until it says this: 1.
+static int says(MtfUiBuildFn build, const char *text, int ms) {
+    for (int t = 0; t < ms; t += 50) {
+        g_said[0] = 0;
+        build(&g_fake_builder, g_account_build_user);
+        g_fake_builder.opened = 0;
+        if (strstr(g_said, text)) return 1;
+        plat_sleep_ms(50);
+    }
+    fprintf(stderr, "the page never says \"%s\", but:\n%s\n", text, g_said);
+    return 0;
+}
+
+static int page_says(const char *text, int ms) { return says(g_account_build_fn, text, ms); }
+
+static int is(const char *key, const char *value) {
+    char v[1024];
+    fake_setting_get(key, v, sizeof v);
+    if (strcmp(v, value)) fprintf(stderr, "%s is \"%s\", not \"%s\"\n", key, v, value);
+    return !strcmp(v, value);
+}
+
+// 9. A PIN stays with the place it is for, in the settings of 0.2.x
+static void test_accounts(void) {
+    const char *infinity = "https://id.example", *one = "https://one.example", *two = "https://two.example";
+    OwnAccount a;
+    plat_setenv("MTFMP_PIN_NAME", "");
+    plat_setenv("MTFMP_PIN", "");
+    plat_setenv("MTFMP_CONSENT18", "");
+    plat_setenv("MTFMP_SEAT", "");
+    g_nsettings = 0;
+    // as 0.2.2 leaves it for a player who signed in with Discord on Infinity's server
+    const char *key = "d.01234567.0123456789abcdef0123456789abcdef";
+    fake_setting_set("seat", one);
+    fake_setting_set("identity", infinity);
+    fake_setting_set("pin_name", "Ann");
+    fake_setting_set("pin", key);
+    fake_setting_set("consent18", "1");
+    fake_setting_set("pin_discord", "1");
+    CHECK(!own_read(one, &a) && !a.pin[0]);          // Infinity's: not for the server to see
+    own_select(one, infinity);                       // nothing changed: nothing is touched
+    CHECK(is("pin_name", "Ann") && is("pin", key) && is("pin_discord", "1") && is("acct.list", ""));
+
+    own_select(two, "");                             // a server with accounts of its own
+    CHECK(is("seat", two) && is("identity", "") && is("pin_name", "") && is("pin", "") && is("pin_discord", ""));
+    CHECK(!own_read(two, &a) && !a.pin[0]);
+    snprintf(a.name, sizeof a.name, "Bob"), snprintf(a.pin, sizeof a.pin, "246810"), a.consent = 1;
+    own_keep(two, &a);
+    CHECK(is("pin_name", "Bob") && is("pin", "246810") && is("consent18", "1"));
+    CHECK(own_read(two, &a) && !strcmp(a.pin, "246810") && a.consent);
+    CHECK(!own_read(one, &a) && !a.pin[0]);          // nor for another server
+
+    own_select(one, infinity);                       // back: as 0.2.2 left it
+    CHECK(is("seat", one) && is("identity", infinity) && is("pin_name", "Ann") && is("pin", key) && is("consent18", "1") && is("pin_discord", "1"));
+    CHECK(own_read(two, &a) && !strcmp(a.name, "Bob") && !strcmp(a.pin, "246810"));
+
+    // the server in use moves from Infinity's accounts to its own, under the same address
+    own_select(one, "");
+    CHECK(is("identity", "") && is("pin", "") && !own_read(one, &a));
+
+    own_select(two, "");
+    own_forget(two);
+    CHECK(is("pin_name", "") && is("pin", "") && !own_read(two, &a));
+    char list[400];
+    fake_setting_get("acct.list", list, sizeof list);
+    CHECK(strlen(list) == 16);                       // only Infinity's is still kept
+}
+
+// One player of tests/online.py, with Infinity's library in dir.
+//   host     is on the server, and invites Bob until Bob plays there
+//   guest    has no server yet: takes the invitation
+//   fresh    has no server yet, and Infinity lists some: gets the best one
+//   banned, nobody   can't play, and is told why
+static int online(const char *dir, const char *role, const char *server) {
+    int host = !strcmp(role, "host"), guest = !strcmp(role, "guest"), fresh = !strcmp(role, "fresh");
+    const char *msg = NULL;
+    char data[600], base[256], name[32], why[256];
+    snprintf(g_tmp_dir, sizeof g_tmp_dir, "%s", dir);
+    snprintf(data, sizeof data, "%s/data", dir);
+    plat_setenv("MTFMP_DATA_DIR", data);
+    plat_setenv("MTFMP_UPDATE_API", "http://127.0.0.1:9");
+    if (!guest && !fresh) fake_setting_set("seat", server);
+    // what 0.2.2 left: it must go nowhere
+    fake_setting_set("identity", "https://id.example");
+    fake_setting_set("pin_name", "Old");
+    fake_setting_set("pin", "135790");
+
+    MtfPluginApi api = make_fake_api("1.1.1");
+    CHECK(mtf_plugin_init(&api, MTF_PLUGIN_API_VERSION, &msg) == 0);
+    g_loaded_cb(g_loaded_user);
+    g_mod_cb("nro", 0x7001e00000ull, 0x1800000ull, g_mod_user);
+    g_frame_cb(&g_cpu, 1, g_frame_user);
+    CHECK(!net_missing() && g_account_build_fn && g_friends_build_fn);
+
+    if (host) {
+        CHECK(seat_ticket_wait(20000) == 1 && g_cfg.ticket[0]);
+        CHECK(page_says("Seated and ready", 5000));
+        CHECK(says(g_friends_build_fn, "Bob\nmtfrecompmp\nInvite", 20000));   // has the game open, and is on no server
+        g_press = "fr.Bob";
+        CHECK(says(g_friends_build_fn, "Bob\nmtfrecompmp\nJoin", 40000));     // is on one
+        CHECK(!g_press);
+    } else if (guest) {
+        CHECK(page_says("Bob", 10000));
+        CHECK(seat_status(base, sizeof base, NULL, 0, NULL, 0) == SEAT_NONE);
+        CHECK(says(g_friends_build_fn, "Invitations", 30000));
+        g_press = "inv.*";    // Join
+        CHECK(says(g_friends_build_fn, "Your friends", 100) && !g_press);
+        CHECK(page_says("Seated and ready", 20000));
+        CHECK(is("seat", server) && is("pin_name", "") && is("pin", ""));
+        plat_sleep_ms(5000);  // Ann sees it
+    } else if (fresh) {
+        CHECK(page_says("Seated and ready", 30000));
+        CHECK(is("seat", server) && is("pin", ""));
+        CHECK(page_says("Down, and official", 100) && page_says("test, 1/50, ", 100));
+    } else if (!strcmp(role, "banned")) {
+        CHECK(seat_ticket_wait(20000) == 0);
+        CHECK(page_says("banned", 10000));
+    } else {
+        uint64_t from = plat_ms();
+        CHECK(seat_ticket_wait(20000) == 0 && plat_ms() - from < 8000);   // the game asks the player instead of waiting
+        CHECK(page_says("Sign in to play online.", 5000));
+        CHECK(seat_status(base, sizeof base, NULL, 0, NULL, 0) == SEAT_NO_PLAYER);
+    }
+    int state = seat_status(base, sizeof base, name, sizeof name, why, sizeof why);
+    uint64_t id = 0;
+    MtfCpu c;
+    memset(&c, 0, sizeof c);
+    if (state == SEAT_SEATED) {
+        online_test_lookup("_ZN2nn7account36EnsureNetworkServiceAccountAvailableERKNS0_10UserHandleE")(&c);
+        c.x[0] = (uint64_t)(uintptr_t)&id;
+        online_test_lookup("_ZN2nn7account26GetNetworkServiceAccountIdEPNS0_23NetworkServiceAccountIdERKNS0_10UserHandleE")(&c);
+    }
+    printf("%s: state %d, name \"%s\", id %016llx, why \"%s\"\n", role, state, name, (unsigned long long)id, why);
+    if (g_ui_close_cb) g_ui_close_cb(g_ui_close_user);
+    uint64_t from = plat_ms();
+    g_exit_cb(g_exit_user);
+    CHECK(plat_ms() - from < 5000);
+    return failures != 0;
+}
+
 int main(int argc, char **argv) {
+    if (argc == 5 && !strcmp(argv[1], "online")) return online(argv[2], argv[3], argv[4]);
     if (argc < 3) {
         fprintf(stderr, "usage: %s <tmpdir> <seat_portfile>\n", argv[0]);
         return 2;
@@ -346,7 +513,6 @@ int main(int argc, char **argv) {
     // 1. i18n format-specifier guard + hostmap classifier
     CHECK(mod_same_conversions("%d players", "%d joueurs"));
     CHECK(!mod_same_conversions("%s players", "%d players"));
-    CHECK(strcmp(npln_tr("account.title", "Account"), "Account") == 0);
     CHECK(hostmap_classify("127.0.0.1") == HOST_LITERAL);
     CHECK(hostmap_classify("t-abc.lp1.t.npln.srv.nintendo.net") == HOST_NPLN);
     CHECK(hostmap_classify("gamesync.npln.nintendo.net") == HOST_NPLN);
@@ -534,12 +700,22 @@ int main(int argc, char **argv) {
         g_account_build_fn(&g_fake_builder, g_account_build_user);
         CHECK(g_ui_headings >= 1);
     }
+    // MarioTest was made for its name alone (as a developer does); its PIN is kept
+    CHECK(page_says("Your gamertag on this server", 3000) && page_says("Seated and ready", 3000));
+    CHECK(!strstr(g_said, "the Infinity library"));   // its accounts aren't Infinity's: nothing to sign in to there
+    {
+        OwnAccount a;
+        CHECK(own_read(seat_url, &a) && !strcmp(a.name, "MarioTest") && strlen(a.pin) == 6);
+    }
+    CHECK(net_missing() && !net_player(NULL, 0));   // there is no library beside this test
     CHECK(g_ui_close_cb != NULL);
     if (g_ui_close_cb) g_ui_close_cb(g_ui_close_user);
 
     g_exit_cb(g_exit_user);
     netsock_test_reset();
     online_test_reset();
+
+    test_accounts();
 
     if (failures) return 1;
     puts("mtfmp Phase 4 tests: ok");

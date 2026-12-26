@@ -4,7 +4,6 @@
 // MTFRecompMP online client redirect: keeps offline / LDN behaviour untouched while dormant, and answers
 // nn::account, nn::time, nn::nsd, nn::ssl, nn::friends, and nn::err when the player chooses online play.
 #include "mod.h"
-#include "online/core.h"
 #include "plat.h"
 
 #include <stdatomic.h>
@@ -182,7 +181,7 @@ void online_on_frame(void) { atomic_fetch_add(&g_frames, 1); }
 
 static int is_active_now(void) {
     return atomic_load(&g_online_engaged) || g_cfg.server_set || g_cfg.ticket[0] ||
-           seat_status(NULL, 0, NULL, 0) == SEAT_SEATED;
+           seat_status(NULL, 0, NULL, 0, NULL, 0) == SEAT_SEATED;
 }
 
 static int delegate_stock(MtfCpu *c, const char *sym) {
@@ -197,12 +196,8 @@ static int delegate_stock(MtfCpu *c, const char *sym) {
 }
 
 static int may_sign_in(int *state) {
-    *state = seat_status(NULL, 0, NULL, 0);
-    if (g_cfg.server_set || (*state == SEAT_NONE && g_cfg.ticket[0])) return 1;
-    if (*state != SEAT_SEATED) return 0;
-    char seat_env[256] = "";
-    if (plat_getenv("MTFMP_SEAT", seat_env, sizeof seat_env) && seat_env[0]) return 1;
-    return ui_api() ? ui_online_ready() : 1;
+    *state = seat_status(NULL, 0, NULL, 0, NULL, 0);
+    return g_cfg.server_set || (*state == SEAT_NONE && g_cfg.ticket[0]) || *state == SEAT_SEATED;
 }
 
 static int hold_sign_in(int *state) {
@@ -219,7 +214,7 @@ static int hold_sign_in(int *state) {
         int shown = at >= from;
         if (now - (shown ? at : from) < (shown ? 1000u : 5000u)) continue;
         if (atomic_load(&g_frames) - frames < 30 && (now - from) < 10000u) continue;
-        if (shown && *state == SEAT_WAITING && ui_online_ready() && (now - at) < 30000u) continue;
+        if (shown && *state == SEAT_WAITING && (now - at) < 30000u) continue;
         return 0;
     }
     return 0;
@@ -292,7 +287,6 @@ static void ov_account_available(MtfCpu *c) {
 
     if (ready) {
         atomic_store(&g_online_engaged, 1);
-        online_core_mark_online();
         ret_x(c, 0);
         return;
     }
