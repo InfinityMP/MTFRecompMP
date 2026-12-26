@@ -12,4 +12,10 @@ path = "src/main.rs"
 [dependencies]
 mtfmp-rules = { path = "../rules" }
 npln-server.workspace = true
+seat.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+product.workspace = true
+ticket.workspace = true
+serde_json = "1"

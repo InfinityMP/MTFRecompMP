@@ -1,4 +1,5 @@
-# The MTFRecompMP server: the game's rules and MTFRecompMP's identity on the shared NPLN engine (../npln, a git submodule).
+# The MTFRecompMP server: the game's rules and MTFRecompMP's identity on the NPLN protocol, beside the seat server of
+# NobodyPlaysLonelyNow (../npln, a git submodule).
 [workspace]
 resolver = "2"
 members = ["rules", "server"]
@@ -9,7 +10,10 @@ edition = "2021"
 license = "AGPL-3.0-or-later"
 
 [workspace.dependencies]
-product = { path = "../npln/rust/product" }
-lobby = { path = "../npln/rust/lobby" }
+# The same `rev` as in ../npln/rust/Cargo.toml, all 40 characters, or there are two of each, which don't fit together.
+product = { git = "https://github.com/anarqz/npln-protocol", rev = "6a7b0948b82195077e0d5eaca018f10bed2da68a" }
+lobby = { git = "https://github.com/anarqz/npln-protocol", rev = "6a7b0948b82195077e0d5eaca018f10bed2da68a" }
+ticket = { git = "https://github.com/anarqz/npln-protocol", rev = "6a7b0948b82195077e0d5eaca018f10bed2da68a" }
 npln-server = { path = "../npln/rust/server" }
+seat = { path = "../npln/rust/seat" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
