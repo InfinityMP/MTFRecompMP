@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: вы уже в сети. Изменение учётной записи вступит в силу при следующем запуске игры.",
   "mtfmp.friends.cancel": "Отмена",
   "mtfmp.friends.invitations": "Приглашения",
   "mtfmp.friends.invite": "Пригласить",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "Твой PIN-код",
   "mtfmp.privacy.accept_btn": "Мне 18 лет или больше, и я принимаю политику конфиденциальности",
   "mtfmp.privacy.consent_prompt": "Прими политику конфиденциальности, чтобы играть онлайн.",
+  "mtfmp.seat.infinity_no": "Infinity не разрешает вам играть на этом сервере.",
+  "mtfmp.seat.need_consent": "Сначала примите политику конфиденциальности сервера (F1 -> Mods).",
+  "mtfmp.seat.old": "Эта версия MTFRecompMP слишком старая. Обновите её, чтобы играть по сети.",
   "mtfmp.seat.sign_in": "Войдите, чтобы играть по сети.",
   "mtfmp.server.address": "Адрес другого сервера",
   "mtfmp.server.bad": "Это не адрес сервера.",

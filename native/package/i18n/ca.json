@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: ja estàs jugant en línia. El canvi de compte s'aplicarà la pròxima vegada que obris el joc.",
   "mtfmp.friends.cancel": "Cancel·la",
   "mtfmp.friends.invitations": "Invitacions",
   "mtfmp.friends.invite": "Convida",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "El teu PIN",
   "mtfmp.privacy.accept_btn": "Tinc 18 anys o més i accepto la política de privadesa",
   "mtfmp.privacy.consent_prompt": "Accepta la política de privadesa per jugar en línia.",
+  "mtfmp.seat.infinity_no": "Infinity no et deixa jugar en aquest servidor.",
+  "mtfmp.seat.need_consent": "Primer accepta la política de privacitat del servidor (F1 -> Mods).",
+  "mtfmp.seat.old": "Aquesta versió de MTFRecompMP és massa antiga. Actualitza-la per jugar en línia.",
   "mtfmp.seat.sign_in": "Inicia la sessió per jugar en línia.",
   "mtfmp.server.address": "Adreça d'un altre servidor",
   "mtfmp.server.bad": "Això no és l'adreça d'un servidor.",

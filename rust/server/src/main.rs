@@ -25,6 +25,14 @@ mod tests {
     use super::*;
     use seat::roster::{LobbyList, LobbyReport, Roster, Rules};
 
+    /// The players' rankings are kept under these ids, and the mod works them out by itself (native/src/online.c).
+    #[test]
+    fn a_player_s_id_never_changes() {
+        product::install(mtfmp_rules::PRODUCT);
+        let start = |name| u64::from_str_radix(&lobby::users::ticket_user_id(name).replace('-', "")[..16], 16).unwrap() & (u64::MAX >> 1);
+        assert_eq!((start("MarioTest"), start("ann")), (0x4737_c6df_9dde_54c6, 0x32fb_745d_a740_52c6));
+    }
+
     /// A status page that was made for an earlier version reads the same words.
     #[test]
     fn a_match_is_told_in_the_words_of_earlier_versions() {

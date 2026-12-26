@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: bạn đang trực tuyến rồi. Thay đổi tài khoản có hiệu lực từ lần mở trò chơi tiếp theo.",
   "mtfmp.friends.cancel": "Hủy",
   "mtfmp.friends.invitations": "Lời mời",
   "mtfmp.friends.invite": "Mời",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "Mã PIN của bạn",
   "mtfmp.privacy.accept_btn": "Tôi từ 18 tuổi trở lên và chấp nhận chính sách quyền riêng tư",
   "mtfmp.privacy.consent_prompt": "Chấp nhận chính sách quyền riêng tư để chơi trực tuyến.",
+  "mtfmp.seat.infinity_no": "Infinity không cho phép bạn chơi trên máy chủ này.",
+  "mtfmp.seat.need_consent": "Trước tiên hãy chấp nhận chính sách quyền riêng tư của máy chủ (F1 -> Mods).",
+  "mtfmp.seat.old": "Phiên bản MTFRecompMP này quá cũ. Hãy cập nhật để chơi trực tuyến.",
   "mtfmp.seat.sign_in": "Đăng nhập để chơi trực tuyến.",
   "mtfmp.server.address": "Địa chỉ của máy chủ khác",
   "mtfmp.server.bad": "Đó không phải địa chỉ máy chủ.",

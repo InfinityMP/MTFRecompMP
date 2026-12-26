@@ -14,6 +14,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -76,6 +77,41 @@ class Lists(http.server.BaseHTTPRequestHandler):
         self.wfile.write(said)
 
 
+def ask(url, body=None, bearer=None, method=None):
+    """The status and the JSON of an answer."""
+    headers = {"content-type": "application/json", **({"authorization": f"Bearer {bearer}"} if bearer else {})}
+    q = urllib.request.Request(url, None if body is None else json.dumps(body).encode(), headers, method=method)
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(q, timeout=20) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+def passes():
+    """What the server takes, as players of 0.2.2 and of other games send it."""
+    who = {"name": "Dan", "pin": "246810"}
+    status, me = ask("http://127.0.0.1:7461/identity/v1/presence", who)
+    assert status == 200, (status, me)
+
+    def seat(body):
+        status, v = ask(SEAT + "/seat/v1/sessions", body)
+        if status // 100 == 2:
+            assert ask(f"{SEAT}/seat/v1/sessions/{v['sessionId']}", None, v["sessionKey"], "DELETE")[0] == 204
+        return status, v.get("error", {}).get("code")
+
+    def token(**game):
+        status, v = ask("http://127.0.0.1:7461/identity/v1/tokens", {"aud": SEAT, **game}, me["token"])
+        assert status == 200, (status, v)
+        return {"identityToken": v["token"]}
+
+    assert seat(who) == (201, None), "0.2.2 sends name and key"
+    assert seat(token()) == (201, None), "0.2.2's own token names no game"
+    assert seat(token(game=GAME)) == (201, None)
+    assert seat(token(game="another-game")) == (401, "TOKEN_INVALID"), "a pass for another game"
+    print("passes: this game's and 0.2.2's are taken, another game's is not")
+
+
 def run(player_exe, library, server_exe, dev_exe):
     """Raises when something isn't as it should be."""
     try:
@@ -119,19 +155,35 @@ def run(player_exe, library, server_exe, dev_exe):
             seat = start("seat", [server_exe, "seat", "test.toml"], cwd=data)
             lobby = start("lobby", [server_exe, "lobby", "test.toml"], cwd=data)
             answers(SEAT + "/seat/v1/status", seat)
+            passes()
+
+            # a server with accounts of its own: Rafa accepted its policy once, and it has another one now
+            here = pathlib.Path(__file__).resolve().parent
+            port = tmp / "port-own"
+            own = start("own", [sys.executable, "-I", here / "seat_with_ca.py", here.parents[1] / "npln" / "mod-core" / "tests" / "fake_seat.py", port])
+            while not (port.exists() and port.read_text().strip()):
+                if own.poll() is not None:
+                    raise RuntimeError("the fake server ended")
+                time.sleep(0.1)
+            own_at = "http://127.0.0.1:" + port.read_text().strip()
+            answers(own_at + "/seat/v1/status", own)
+            assert ask(own_at + "/test/v1/config", {"enforce": True})[0] == 204
 
             def play(player, role):
                 folder = tmp / f"player-{role}"
                 folder.mkdir()
                 shutil.copy2(library, folder / library.name)
-                me = [player_exe, "online", folder, role, SEAT]
+                me = [player_exe, "online", folder, role, own_at if role == "policy" else SEAT]
                 if role != "fresh":
                     return start(role, [dev_exe, "play", player, *me])
                 return start(role, me, env=dict(env, INFINITY_IDENTITY="http://127.0.0.1:7461", INFINITY_RECORDS="http://127.0.0.1:7464",
                              INFINITY_BEHOLDER=f"http://127.0.0.1:{lists.server_port}", INFINITY_ACCOUNTS_DIR=str(tmp / "infinity-dev" / player.lower())))
 
             wrong = []
-            for together in ([("Ann", "host"), ("Bob", "guest")], [("Cid", "banned"), ("new", "nobody"), ("Dan", "fresh")]):
+            for together in ([("Ann", "host"), ("Bob", "guest")], [("Cid", "banned"), ("new", "nobody"), ("Dan", "fresh")], [("Dan", "leaves"), ("new", "policy")], [("Bob", "refused")]):
+                if ("Bob", "refused") in together:   # this server's own ban
+                    key = (data / "keys" / "lobby-tokens.txt").read_text(encoding="utf-8").split()[0]
+                    assert ask(SEAT + "/seat/v1/lobby/bans", {"bans": [{"name": "Bob", "reason": "test"}]}, key)[0] // 100 == 2
                 playing = [(role, play(player, role)) for player, role in together]
                 for role, p in playing:
                     try:
@@ -143,10 +195,10 @@ def run(player_exe, library, server_exe, dev_exe):
                 if p.poll() is not None:
                     wrong.append(name)
             said = {f.stem: f.read_text(encoding="utf-8", errors="replace") for f in logs.glob("*.log")}
-            for role in ("host", "guest", "banned", "nobody", "fresh"):
+            for role in ("host", "guest", "banned", "nobody", "fresh", "leaves", "policy", "refused"):
                 print("".join(line + "\n" for line in said[role].splitlines() if line.startswith(role + ": ")), end="")
             ids = [re.search(r"id ([0-9a-f]{16})", said[r]) for r in ("host", "guest")]
-            if not all(ids) or ids[0][1] == ids[1][1] or "0" * 16 in (ids[0][1], ids[1][1]):
+            if not all(ids) or [i[1] for i in ids] != ["32fb745da74052c6", "47661b0023185395"]:   # Ann's and Bob's since 0.1.0
                 wrong.append("the players' ids")
             if wrong:
                 raise RuntimeError("wrong: " + ", ".join(wrong))

@@ -10,6 +10,7 @@
 #endif
 
 #include "net.h"
+#include "infinity_load.h"
 #include "plat.h"
 
 #include <stdarg.h>
@@ -131,7 +132,17 @@ static void fake_guest_free(uint64_t addr) {
     free((void *)(uintptr_t)addr);
 }
 static void fake_mem_thaw(uint64_t addr, size_t size) { (void)addr; (void)size; g_thaw_calls++; }
-static void fake_notice(const char *utf8, int seconds) { (void)utf8; (void)seconds; }
+static char g_notices[8192];
+static void fake_notice(const char *utf8, int seconds) {
+    (void)seconds;
+    size_t n = strlen(g_notices);
+    snprintf(g_notices + n, sizeof g_notices - n, "%s\n", utf8);
+}
+static int noticed(const char *text) {   // how often
+    int n = 0;
+    for (const char *p = g_notices; (p = strstr(p, text)); p++) n++;
+    return n;
+}
 static void fake_menu_open(int open) { (void)open; }
 static int fake_on_guest_frame(void (*cb)(MtfCpu *, uint64_t, void *), void *user) {
     g_frame_cb = cb;
@@ -418,6 +429,14 @@ static void test_accounts(void) {
     own_select(two, "");
     own_forget(two);
     CHECK(is("pin_name", "") && is("pin", "") && !own_read(two, &a));
+
+    own_follow(one, infinity);                       // about a server that isn't in use any more
+    CHECK(is("seat", two) && is("identity", ""));
+    snprintf(a.name, sizeof a.name, "Bob"), snprintf(a.pin, sizeof a.pin, "246810"), a.consent = 1;
+    own_keep(two, &a);
+    own_policy_changed(two);
+    CHECK(own_read(two, &a) && !a.consent && !strcmp(a.pin, "246810") && is("consent18", "0"));
+    own_forget(two);
     char list[400];
     fake_setting_get("acct.list", list, sizeof list);
     CHECK(strlen(list) == 16);                       // only Infinity's is still kept
@@ -427,7 +446,10 @@ static void test_accounts(void) {
 //   host     is on the server, and invites Bob until Bob plays there
 //   guest    has no server yet: takes the invitation
 //   fresh    has no server yet, and Infinity lists some: gets the best one
-//   banned, nobody   can't play, and is told why
+//   banned, nobody   can't play with Infinity, and is told why
+//   refused  is signed in, and this server doesn't let them in
+//   leaves   signs out while the game is online
+//   policy   plays on a server with accounts of its own, whose privacy policy changed
 static int online(const char *dir, const char *role, const char *server) {
     int host = !strcmp(role, "host"), guest = !strcmp(role, "guest"), fresh = !strcmp(role, "fresh");
     const char *msg = NULL;
@@ -437,10 +459,15 @@ static int online(const char *dir, const char *role, const char *server) {
     plat_setenv("MTFMP_DATA_DIR", data);
     plat_setenv("MTFMP_UPDATE_API", "http://127.0.0.1:9");
     if (!guest && !fresh) fake_setting_set("seat", server);
-    // what 0.2.2 left: it must go nowhere
-    fake_setting_set("identity", "https://id.example");
-    fake_setting_set("pin_name", "Old");
-    fake_setting_set("pin", "135790");
+    if (!strcmp(role, "policy")) {
+        fake_setting_set("pin_name", "Rafa");
+        fake_setting_set("pin", "222222");
+        fake_setting_set("consent18", "1");
+    } else {   // what 0.2.2 left: it must go nowhere
+        fake_setting_set("identity", "https://id.example");
+        fake_setting_set("pin_name", "Old");
+        fake_setting_set("pin", "135790");
+    }
 
     MtfPluginApi api = make_fake_api("1.1.1");
     CHECK(mtf_plugin_init(&api, MTF_PLUGIN_API_VERSION, &msg) == 0);
@@ -471,7 +498,30 @@ static int online(const char *dir, const char *role, const char *server) {
         CHECK(page_says("Down, and official", 100) && page_says("test, 1/50, ", 100));
     } else if (!strcmp(role, "banned")) {
         CHECK(seat_ticket_wait(20000) == 0);
-        CHECK(page_says("banned", 10000));
+        CHECK(page_says("banned", 10000));   // Infinity itself says it: no server is asked
+        CHECK(seat_status(base, sizeof base, NULL, 0, NULL, 0) == SEAT_NO_PLAYER);
+    } else if (!strcmp(role, "refused")) {
+        CHECK(seat_ticket_wait(20000) == 0);
+        CHECK(page_says("Bob", 5000) && net_player(NULL, 0));
+        for (int i = 0; i < 4; i++) net_apply(), plat_sleep_ms(500);   // as Infinity's news about the account do
+        CHECK(noticed("server refused") == 1 && seat_status(base, sizeof base, NULL, 0, why, sizeof why) == SEAT_REFUSED && why[0] && !strstr(why, "://"));
+    } else if (!strcmp(role, "leaves")) {
+        CHECK(seat_ticket_wait(20000) == 1 && g_cfg.ticket[0]);
+        char ticket[sizeof g_cfg.ticket];
+        memcpy(ticket, g_cfg.ticket, sizeof ticket);
+        Infinity *inf = net_hold();
+        CHECK(inf && infinity_load(net_library(), plat_dl_sym));
+        if (inf) infinity_sign_out(inf), net_release();
+        for (int t = 0; t < 10000 && !noticed("next start"); t += 100) plat_sleep_ms(100);
+        for (int i = 0; i < 4; i++) net_apply(), plat_sleep_ms(500);
+        CHECK(!net_player(NULL, 0) && noticed("next start") == 1);
+        CHECK(seat_status(base, sizeof base, name, sizeof name, NULL, 0) == SEAT_SEATED && !strcmp(name, "Dan") && !strcmp(ticket, g_cfg.ticket));
+    } else if (!strcmp(role, "policy")) {
+        CHECK(seat_ticket_wait(20000) == 0);
+        CHECK(page_says("Accept the privacy policy", 10000));
+        CHECK(is("consent18", "0") && is("pin_name", "Rafa") && is("pin", "222222") && noticed("privacy policy first") == 1);
+        g_press = "own.accept";
+        CHECK(page_says("Seated and ready", 10000) && !g_press && is("consent18", "1"));
     } else {
         uint64_t from = plat_ms();
         CHECK(seat_ticket_wait(20000) == 0 && plat_ms() - from < 8000);   // the game asks the player instead of waiting
@@ -576,7 +626,7 @@ int main(int argc, char **argv) {
     uint64_t nsa_id = 0;
     c.x[0] = (uint64_t)(uintptr_t)&nsa_id;
     online_test_lookup("_ZN2nn7account26GetNetworkServiceAccountIdEPNS0_23NetworkServiceAccountIdERKNS0_10UserHandleE")(&c);
-    CHECK(c.x[0] == 0 && nsa_id != 0 && (nsa_id >> 63) == 0);
+    CHECK(c.x[0] == 0 && nsa_id == 0x4737c6df9dde54c6ull);   // uuid5(URL, "mtfmp-user/mariotest"), as the server: rankings are under it
 
     uint64_t tok_len = 0;
     char tok_buf[512] = "";

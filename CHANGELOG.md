@@ -10,6 +10,7 @@
 - Needs nothing new from a server, and 0.2.2 can still be used: both play together. After going back to 0.2.2, its
   account is where it was.
 - The mod's folder has a new file, infinity.dll (Linux: libinfinity.so): Infinity's library.
+- After this update from 0.2.2 the game stays closed: start it again yourself, this once.
 - Server: built on npln-protocol, and it takes an Infinity sign-in only when it was made for this game.
 
 ## 0.2.2

@@ -15,12 +15,14 @@
 static char g_base[256];
 static char g_name[32];                    // who is seated, or was last
 static OwnAccount g_own;                   // on a server with accounts of its own: who asks for the seat
+static atomic_int g_consent;               // and whether they accepted its privacy policy
 static PlatLock g_id_lock = PLAT_LOCK_INIT;
 
 static PlatLock g_life = PLAT_LOCK_INIT;
 static PlatThread *g_thread;
 static atomic_int g_state;                 // SEAT_*
 static atomic_int g_stop;
+static atomic_int g_exiting;               // the game ends: nobody asks for a seat any more
 static atomic_int g_taken;                 // the game has begun to go online: the server stays
 static atomic_int g_kind;                  // SEAT_KIND_*
 static char g_why[256];                    // why the server, or Infinity, said no
@@ -124,7 +126,7 @@ static int look_at_server(void) {
         // It takes other accounts than the settings say, as after it moved to Infinity's
         if (own_setting("seat", NULL, seat, sizeof seat) && seatapi_base(seat, chosen, sizeof chosen) && !strcmp(chosen, g_base)) {
             own_setting("identity", NULL, identity, sizeof identity);
-            if (strcmp(identity, theirs)) own_select(g_base, theirs);
+            if (strcmp(identity, theirs)) own_follow(g_base, theirs);
         }
         atomic_store(&g_kind, theirs[0] ? SEAT_KIND_INFINITY : SEAT_KIND_OWN);
     }
@@ -141,12 +143,13 @@ static void seated(const SeatApiView *v) {
     mod_log("seat: seated as %s (ticket %u bytes)", g_name, (unsigned)strlen(v->ticket));
 }
 
-// Waits until the player could try: 1. 0: stopped.
+// Waits until the player could try: 1. 0: stopped. Once the game is online it has its ticket and its id in one name, and
+// somebody else has to wait for its next start.
 static int wait_for_player(void) {
     uint64_t from = plat_ms();   // Infinity reads who is signed in just after it started
     while (!atomic_load(&g_stop)) {
         char name[32];
-        if (net_player(name, sizeof name)) {
+        if (net_player(name, sizeof name) && (!atomic_load(&g_taken) || !strcmp(name, g_name))) {
             set_name(name);
             return 1;
         }
@@ -159,9 +162,9 @@ static int wait_for_player(void) {
 // Asks for a seat. 0: not asked, and it is not the server's answer that r would hold.
 static int join(SeatApiView *v, SeatApiResult *r) {
     if (atomic_load(&g_kind) == SEAT_KIND_OWN) {
-        if (!g_own.name[0] || !g_own.consent) {   // seat_apply starts over once they are there
+        if (!g_own.name[0] || !atomic_load(&g_consent)) {   // seat_apply starts over once there is a name
             set_state(SEAT_NO_PLAYER);
-            sleep_unless_stopped(1000);
+            for (int t = 0; t < 60000 && !atomic_load(&g_stop) && !(g_own.name[0] && atomic_load(&g_consent)); t += 100) plat_sleep_ms(100);
             return 0;
         }
         set_name(g_own.name);
@@ -178,7 +181,10 @@ static int join(SeatApiView *v, SeatApiResult *r) {
     char pass[INFINITY_MAX_PASS], why[256] = "";
     int e = net_pass(g_base, pass, sizeof pass, &g_stop, why, sizeof why);
     if (e != INFINITY_OK) {
-        if (e == INFINITY_E_REFUSED || e == INFINITY_E_UPDATE) refused(why[0] ? why : "Infinity");
+        if (e == INFINITY_E_UPDATE)
+            refused(why[0] ? why : mod_tr(K("mtfmp.seat.old", "This version of MTFRecompMP is too old. Update it to play online.")));
+        else if (e == INFINITY_E_REFUSED)
+            refused(why[0] ? why : mod_tr(K("mtfmp.seat.infinity_no", "Infinity doesn't let you play on this server.")));
         else if (!atomic_load(&g_stop)) mod_log("seat: no pass (%d %s)", e, why);
         sleep_unless_stopped(e == INFINITY_E_REFUSED ? 30000 : 5000);
         return 0;
@@ -197,6 +203,13 @@ static void renew_identity(const char *sid, const char *skey, uint64_t *at) {
     int ok = r.status / 100 == 2;
     if (!ok && !atomic_load(&g_stop)) mod_log("seat: identity renewal failed (%d, %d %s)", e, r.status, r.code);
     *at = plat_ms() + (ok ? 300000 : 60000);
+}
+
+static void session_drop(void) {
+    plat_lock(&g_id_lock);
+    g_session_id[0] = 0;
+    g_session_key[0] = 0;
+    plat_unlock(&g_id_lock);
 }
 
 static void seat_thread(void *arg) {
@@ -229,6 +242,15 @@ static void seat_thread(void *arg) {
         memset(skey, 0, sizeof skey);
         if (r.status / 100 != 2) {
             const char *why = r.message[0] ? r.message : r.code;
+            if (!infinity && r.status == 403 && !strcmp(r.code, "PRIVACY_REQUIRED")) {   // its policy is another one now
+                mod_log("seat: the server wants its privacy policy accepted");
+                session_drop();
+                atomic_store(&g_consent, 0);
+                own_policy_changed(g_base);
+                set_state(SEAT_NO_PLAYER);
+                mtfmp_notice(10, K("mtfmp.seat.need_consent", "Accept the server's privacy policy first (F1 -> Mods)."), NULL);
+                continue;
+            }
             if (joining && (r.status == 401 || r.status == 403)) {
                 // An account of its own that it does not take stays like that until the player does something about it.
                 // Infinity's: a pass may have come out of date, and a ban or a missing consent end elsewhere.
@@ -237,12 +259,7 @@ static void seat_thread(void *arg) {
                 continue;
             }
             if (r.status == 401 || r.status == 403) refused(why);
-            if (r.status == 401 || r.status == 403 || r.status == 404 || r.status == 410) {
-                plat_lock(&g_id_lock);
-                g_session_id[0] = 0;
-                g_session_key[0] = 0;
-                plat_unlock(&g_id_lock);
-            }
+            if (r.status == 401 || r.status == 403 || r.status == 404 || r.status == 410) session_drop();
             mod_log("seat: %s failed (%d %s), retrying in %u s", joining ? "join" : "poll", r.status, r.code, (unsigned)(backoff / 1000));
             sleep_unless_stopped(r.retry_after > 0 ? (uint32_t)r.retry_after * 1000 : backoff);
             backoff = backoff * 2 > 120000 ? 120000 : backoff * 2;
@@ -291,9 +308,14 @@ static int start_locked(void) {
     g_session_id[0] = 0;
     g_session_key[0] = 0;
     plat_unlock(&g_id_lock);
+    atomic_store(&g_consent, own.consent);
     memset(&own, 0, sizeof own);
 
     atomic_store(&g_stop, 0);
+    if (atomic_load(&g_exiting)) {   // after the line above, as seat_exit sets both the other way round
+        atomic_store(&g_stop, 1);
+        return 0;
+    }
     atomic_store(&g_kind, SEAT_KIND_UNKNOWN);
     set_state(SEAT_WAITING);
     seatapi_set_mod_version(MTFMP_VERSION);
@@ -329,6 +351,7 @@ void seat_stop(void) {
 }
 
 void seat_exit(void) {
+    atomic_store(&g_exiting, 1);
     atomic_store(&g_stop, 1);
     char base[256], sid[80], skey[160];
     if (session_take(base, sizeof base, sid, sizeof sid, skey, sizeof skey)) {
@@ -348,14 +371,15 @@ static int still_right(void) {
     if (kind == SEAT_KIND_OWN) {
         OwnAccount own;
         own_read(base, &own);
-        int same = !strcmp(own.name, g_own.name) && !strcmp(own.pin, g_own.pin) && own.consent == g_own.consent;
+        int same = !strcmp(own.name, g_own.name) && !strcmp(own.pin, g_own.pin);
+        if (same) atomic_store(&g_consent, own.consent);   // the thread itself waits for that
         memset(&own, 0, sizeof own);
         return same;
     }
     // Infinity's: the thread itself waits for a player
     if (state == SEAT_NO_PLAYER || kind == SEAT_KIND_UNKNOWN) return 1;
-    int in = net_player(name, sizeof name);
-    return in && !strcmp(name, g_name) && state != SEAT_REFUSED;
+    // One who was refused is asked for again by the thread
+    return net_player(name, sizeof name) && !strcmp(name, g_name);
 }
 
 int seat_apply(void) {

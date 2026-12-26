@@ -58,6 +58,8 @@ int own_setting_set(const char *key, const char *value);
 int own_read(const char *server, OwnAccount *out);
 // server is the one in use from now on; identity: whose accounts it takes ("" its own).
 void own_select(const char *server, const char *identity);
+void own_follow(const char *server, const char *identity);   // the same, if server still is the one in use
+void own_policy_changed(const char *server);   // what the player accepted is out of date: they are asked again
 void own_keep(const char *server, const OwnAccount *account);
 void own_forget(const char *server);
 
@@ -67,7 +69,8 @@ void own_accept(const char *server);    // the privacy policy that own_view show
 typedef struct OwnView {
     int busy;
     char new_pin[8];                    // of an account that was made now: to be written down
-    const char *policy;                 // the server's privacy policy, "" when it has none; NULL: not read yet
+    const char *policy;                 // the server's privacy policy, "" when it has none; NULL: not read yet. Good
+                                        // until the next own_view, which only the pages' thread calls
     uint32_t policy_rev;
 } OwnView;
 void own_view(const char *server, OwnView *out);

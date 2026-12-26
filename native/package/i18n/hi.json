@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: आप पहले से ऑनलाइन हैं। खाते का बदलाव गेम अगली बार शुरू होने पर लागू होगा।",
   "mtfmp.friends.cancel": "रद्द करें",
   "mtfmp.friends.invitations": "आमंत्रण",
   "mtfmp.friends.invite": "आमंत्रित करें",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "आपका PIN",
   "mtfmp.privacy.accept_btn": "मेरी उम्र 18 साल या उससे ज़्यादा है और मुझे गोपनीयता नीति स्वीकार है",
   "mtfmp.privacy.consent_prompt": "ऑनलाइन खेलने के लिए गोपनीयता नीति स्वीकार करें।",
+  "mtfmp.seat.infinity_no": "Infinity आपको इस सर्वर पर खेलने नहीं देता।",
+  "mtfmp.seat.need_consent": "पहले सर्वर की गोपनीयता नीति स्वीकार करें (F1 -> Mods)।",
+  "mtfmp.seat.old": "MTFRecompMP का यह संस्करण बहुत पुराना है। ऑनलाइन खेलने के लिए इसे अपडेट करें।",
   "mtfmp.seat.sign_in": "ऑनलाइन खेलने के लिए साइन इन करें।",
   "mtfmp.server.address": "किसी दूसरे सर्वर का पता",
   "mtfmp.server.bad": "यह सर्वर का पता नहीं है।",

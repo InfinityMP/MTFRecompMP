@@ -166,7 +166,7 @@ static void seat_part(const MtfUiBuilder *b, const char *server, const char *why
     const char *line = T(K("mtfmp.seat.none", "Idle until online play starts"));
     if (state == SEAT_SEATED) tone = MTF_UI_TONE_OK, line = T(K("mtfmp.seat.seated", "Seated and ready for online play"));
     else if (state == SEAT_WAITING) tone = MTF_UI_TONE_INFO, line = T(K("mtfmp.seat.waiting", "Waiting for seat..."));
-    else if (state == SEAT_REFUSED) tone = MTF_UI_TONE_ERROR, line = why[0] ? why : T(K("mtfmp.seat.refused_short", "Server refused credentials or consent"));
+    else if (state == SEAT_REFUSED) tone = MTF_UI_TONE_ERROR, line = why[0] ? why : T(K("mtfmp.seat.refused_short", "The server doesn't let you in."));
     else if (state == SEAT_NO_PLAYER) tone = MTF_UI_TONE_WARN, line = T(K("mtfmp.seat.sign_in", "Sign in to play online."));
     if (server[0]) b->text(b, MTF_UI_TONE_NORMAL, server);
     b->text(b, tone, line);
@@ -180,7 +180,7 @@ static void server_part(const MtfUiBuilder *b, const char *server, const char *w
     seat_part(b, server, why, state);
     say_note(b);
     const char *choose[1] = {T(K("mtfmp.account.choose", "Choose"))};
-    if (!n) b->text(b, MTF_UI_TONE_DIM, failed ? T(K("mtfmp.server.list_failed", "The server list can't be read right now."))
+    if (!n) b->text(b, MTF_UI_TONE_DIM, failed || net_missing() ? T(K("mtfmp.server.list_failed", "The server list can't be read right now."))
                                                : T(K("mtfmp.server.looking", "Looking for servers...")));
     for (int i = 0; i < n; i++) {   // the official ones come first
         if (!i || list[i].official != list[i - 1].official) {

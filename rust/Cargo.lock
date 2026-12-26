@@ -1061,6 +1061,7 @@ dependencies = [
 name = "mtfmp-server"
 version = "0.3.0"
 dependencies = [
+ "lobby",
  "mtfmp-rules",
  "npln-server",
  "product",

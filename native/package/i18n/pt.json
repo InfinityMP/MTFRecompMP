@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: já estás online. A mudança de conta aplica-se da próxima vez que abrires o jogo.",
   "mtfmp.friends.cancel": "Cancelar",
   "mtfmp.friends.invitations": "Convites",
   "mtfmp.friends.invite": "Convidar",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "O teu PIN",
   "mtfmp.privacy.accept_btn": "Tenho 18 anos ou mais e aceito a política de privacidade",
   "mtfmp.privacy.consent_prompt": "Aceita a política de privacidade para jogar online.",
+  "mtfmp.seat.infinity_no": "O Infinity não te deixa jogar neste servidor.",
+  "mtfmp.seat.need_consent": "Aceita primeiro a política de privacidade do servidor (F1 -> Mods).",
+  "mtfmp.seat.old": "Esta versão do MTFRecompMP é demasiado antiga. Atualiza-a para jogares online.",
   "mtfmp.seat.sign_in": "Inicia sessão para jogar online.",
   "mtfmp.server.address": "Endereço de outro servidor",
   "mtfmp.server.bad": "Isso não é um endereço de servidor.",

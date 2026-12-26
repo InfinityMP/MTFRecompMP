@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: 이미 온라인 상태입니다. 계정 변경은 다음에 게임을 시작할 때 적용됩니다.",
   "mtfmp.friends.cancel": "취소",
   "mtfmp.friends.invitations": "초대",
   "mtfmp.friends.invite": "초대하기",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "내 PIN",
   "mtfmp.privacy.accept_btn": "18세 이상이며 개인정보 처리방침에 동의합니다",
   "mtfmp.privacy.consent_prompt": "온라인으로 플레이하려면 개인정보 처리방침에 동의하세요.",
+  "mtfmp.seat.infinity_no": "Infinity에서 이 서버의 플레이를 허용하지 않습니다.",
+  "mtfmp.seat.need_consent": "먼저 서버의 개인정보 처리방침에 동의하세요 (F1 -> Mods).",
+  "mtfmp.seat.old": "이 MTFRecompMP 버전은 너무 오래되었습니다. 온라인으로 플레이하려면 업데이트하세요.",
   "mtfmp.seat.sign_in": "온라인으로 플레이하려면 로그인하세요.",
   "mtfmp.server.address": "다른 서버의 주소",
   "mtfmp.server.bad": "서버 주소가 아닙니다.",

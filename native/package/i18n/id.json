@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: kamu sudah online. Perubahan akunmu berlaku saat game dibuka lagi nanti.",
   "mtfmp.friends.cancel": "Batal",
   "mtfmp.friends.invitations": "Undangan",
   "mtfmp.friends.invite": "Undang",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "PIN-mu",
   "mtfmp.privacy.accept_btn": "Saya berusia 18 tahun atau lebih dan menyetujui kebijakan privasi",
   "mtfmp.privacy.consent_prompt": "Setujui kebijakan privasi untuk bermain online.",
+  "mtfmp.seat.infinity_no": "Infinity tidak mengizinkanmu bermain di server ini.",
+  "mtfmp.seat.need_consent": "Setujui dulu kebijakan privasi server (F1 -> Mods).",
+  "mtfmp.seat.old": "Versi MTFRecompMP ini terlalu lama. Perbarui untuk bermain online.",
   "mtfmp.seat.sign_in": "Masuk untuk bermain online.",
   "mtfmp.server.address": "Alamat server lain",
   "mtfmp.server.bad": "Itu bukan alamat server.",

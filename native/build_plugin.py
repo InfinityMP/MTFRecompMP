@@ -126,7 +126,16 @@ def library_licenses(out):
         lines.append(f"{named}: {p['license'] or 'see its text'}" + (f", {p['repository']}" if p["repository"] else ""))
         for f in files:
             texts.setdefault(f.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").strip(), []).append(named)
-    said = ["Infinity's library (infinity.dll, libinfinity.so) is built from these:", "", *lines]
+    # and what the mod and its updater take of the SDK in C
+    theirs = (SDK / "parts" / "src" / "qrcodegen.c").read_text(encoding="utf-8").replace("\r\n", "\n")
+    notice = next(c for c in re.findall(r"/\*(.*?)\*/", theirs, re.S) if "Copyright" in c)
+    notice = "\n".join(line.strip().removeprefix("*").strip() for line in notice.strip().splitlines())
+    for named, text in (("Infinity SDK, parts", (SDK / "parts" / "LICENSE").read_text(encoding="utf-8").replace("\r\n", "\n").strip()),
+                        ("QR Code generator library", notice)):
+        texts.setdefault(text, []).append(named)
+    said = [f"The mod and its updater have parts of the Infinity SDK (MIT, https://github.com/InfinityMP/infinity-sdk) in them, with the "
+            "QR Code generator library (MIT, https://www.nayuki.io/page/qr-code-generator-library).", "",
+            "Infinity's library (infinity.dll, libinfinity.so) is built from these:", "", *lines]
     for text, of in texts.items():
         said += ["", "=" * 100, ", ".join(dict.fromkeys(of)), "=" * 100, "", text]
     out.write_text("\n".join(said) + "\n", encoding="utf-8", newline="\n")

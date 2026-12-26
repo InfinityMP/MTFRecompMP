@@ -12,10 +12,13 @@ Built on NobodyPlaysLonelyNow by anarqz, https://github.com/InfinityMP/NobodyPla
   (section 3 of those terms). The mod shows the attribution line, the license and where the source is on its About
   page, and the server prints it at start and with `--version`.
 - `infinity-sdk/` is the Infinity SDK (https://github.com/InfinityMP/infinity-sdk), a git submodule, under its own license.
-  The mod is built with its `parts/`, and its library is in the mod's folder with the licenses of everything in it
-  (`infinity-licenses.txt`).
+  The mod and its updater are built with its `parts/` (MIT, with the QR Code generator library by Project Nayuki, MIT),
+  and its library is in the mod's folder. The licenses of all of them are in `infinity-licenses.txt` there.
 - `rust/`, `deploy/docker/`, `compose.yaml`, `.env.example`, `.github/workflows/release.yml`, `tools/release/` and
   `native/build_plugin.py` come from the NobodyPlaysLonelyNow `recomp-online-mod` skill's template.
 - `native/src/mtf_plugin.h` and `native/src/mtf_ui.h` are vendored from mtf-recompiled
   (https://github.com/InfinityMP/mtf-recompiled) under its own license.
-- Third-party Rust crates are under their own licenses (MIT or Apache-2.0); see `rust/Cargo.lock`.
+- The server is built with npln-protocol and nex-protocol (https://github.com/anarqz/npln-protocol,
+  https://github.com/anarqz/nex-protocol) and Infinity's Identity (https://github.com/InfinityMP/identity), all under the
+  GNU AGPL-3.0-or-later with the additional terms in their `ADDITIONAL-TERMS.md`.
+- Third-party Rust crates are under their own licenses; see `rust/Cargo.lock`.

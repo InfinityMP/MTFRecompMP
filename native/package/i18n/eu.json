@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: dagoeneko sarean zaude. Kontuaren aldaketa jokoa hurrengoan irekitzean aplikatuko da.",
   "mtfmp.friends.cancel": "Utzi",
   "mtfmp.friends.invitations": "Gonbidapenak",
   "mtfmp.friends.invite": "Gonbidatu",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "Zure PINa",
   "mtfmp.privacy.accept_btn": "18 urte edo gehiago ditut eta pribatutasun-politika onartzen dut",
   "mtfmp.privacy.consent_prompt": "Onartu pribatutasun-politika linean jokatzeko.",
+  "mtfmp.seat.infinity_no": "Infinityk ez dizu zerbitzari honetan jolasten uzten.",
+  "mtfmp.seat.need_consent": "Lehenik, onartu zerbitzariaren pribatutasun-politika (F1 -> Mods).",
+  "mtfmp.seat.old": "MTFRecompMPren bertsio hau zaharregia da. Eguneratu sarean jolasteko.",
   "mtfmp.seat.sign_in": "Hasi saioa sarean jolasteko.",
   "mtfmp.server.address": "Beste zerbitzari baten helbidea",
   "mtfmp.server.bad": "Hori ez da zerbitzari baten helbidea.",

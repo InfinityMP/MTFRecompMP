@@ -32,6 +32,7 @@ int own_setting_set(const char *key, const char *value) {
 }
 
 // ---- what is kept
+static PlatLock g_kept = PLAT_LOCK_INIT;   // one at a time: the pages, the worker and the seat's thread all come here
 static int same(const char *a, const char *b) {
     for (; *a && *b; a++, b++)
         if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
@@ -93,6 +94,13 @@ static void slot_write(const char *origin, int identity, const OwnAccount *a) {
     slot_put(origin, "name", a->name);
     slot_put(origin, "pin", a->pin);
     slot_put(origin, "consent", a->name[0] ? (a->consent ? "1" : "0") : NULL);
+    if (a->name[0]) return;
+    static const char *const more[] = {"discord", "privacy"};   // 0.2.x's
+    for (int i = 0; i < 2; i++) {
+        char v[80];
+        slot_get(origin, more[i], v, sizeof v);
+        if (v[0]) slot_put(origin, more[i], NULL);
+    }
 }
 
 // Where the account in use belongs to: 1, and its address. identity: it is no server's own.
@@ -115,7 +123,7 @@ static void in_use_write(const OwnAccount *a) {
     own_setting_set("consent18", a->consent ? "1" : "0");
 }
 
-int own_read(const char *server, OwnAccount *a) {
+static int kept_read(const char *server, OwnAccount *a) {
     char base[256], origin[256], v[8];
     int identity;
     memset(a, 0, sizeof *a);
@@ -137,7 +145,14 @@ int own_read(const char *server, OwnAccount *a) {
     return a->name[0] != 0;
 }
 
-void own_keep(const char *server, const OwnAccount *a) {
+int own_read(const char *server, OwnAccount *a) {
+    plat_lock(&g_kept);
+    int r = kept_read(server, a);
+    plat_unlock(&g_kept);
+    return r;
+}
+
+static void kept_write(const char *server, const OwnAccount *a) {
     char base[256], origin[256];
     int identity;
     if (!seatapi_base(server, base, sizeof base)) return;
@@ -145,12 +160,18 @@ void own_keep(const char *server, const OwnAccount *a) {
     if (in_use(origin, sizeof origin, &identity) && !identity && same(origin, base)) in_use_write(a);
 }
 
+void own_keep(const char *server, const OwnAccount *a) {
+    plat_lock(&g_kept);
+    kept_write(server, a);
+    plat_unlock(&g_kept);
+}
+
 void own_forget(const char *server) {
     OwnAccount none = {0};
     own_keep(server, &none);
 }
 
-void own_select(const char *server, const char *identity) {
+static void kept_select(const char *server, const char *identity) {
     char was[256] = "", now[256], base[256];
     int was_identity = 0;
     OwnAccount a;
@@ -178,11 +199,26 @@ void own_select(const char *server, const char *identity) {
     own_setting_set("seat", base);
 }
 
+void own_select(const char *server, const char *identity) {
+    plat_lock(&g_kept);
+    kept_select(server, identity);
+    plat_unlock(&g_kept);
+}
+
+void own_follow(const char *server, const char *identity) {
+    char seat[256], base[256];
+    plat_lock(&g_kept);
+    if (own_setting("seat", NULL, seat, sizeof seat) && seatapi_base(seat, base, sizeof base) && !strcmp(base, server))
+        kept_select(server, identity);
+    plat_unlock(&g_kept);
+}
+
 // ---- signing in, on the worker
 static PlatLock g_lock = PLAT_LOCK_INIT;
 static atomic_int g_busy;
 static char g_new_pin[8], g_new_pin_of[256];
-static char g_policy[SEATAPI_PRIVACY_VERSION_MAX + 1], g_policy_of[256], *g_policy_text;   // of the server g_policy_of
+static char g_policy[SEATAPI_PRIVACY_VERSION_MAX + 1], g_policy_of[256], *g_policy_text;   // what the page shows, of g_policy_of
+static char g_new_policy[sizeof g_policy], g_new_policy_of[256], *g_new_policy_text;       // read since: own_view takes it
 static uint32_t g_policy_rev;
 static uint64_t g_policy_at;           // when it was last asked for
 static ModFriend g_friends[128];
@@ -217,10 +253,24 @@ static void read_policy(const char *server) {
     }
     if (r.status == 404) text[0] = 0;
     plat_lock(&g_lock);
-    free(g_policy_text);
-    g_policy_text = text, g_policy_rev++;
-    snprintf(g_policy, sizeof g_policy, "%s", p.version);
-    snprintf(g_policy_of, sizeof g_policy_of, "%s", server);
+    free(g_new_policy_text);
+    g_new_policy_text = text;
+    snprintf(g_new_policy, sizeof g_new_policy, "%s", p.version);
+    snprintf(g_new_policy_of, sizeof g_new_policy_of, "%s", server);
+    plat_unlock(&g_lock);
+}
+
+void own_policy_changed(const char *server) {
+    OwnAccount a;
+    plat_lock(&g_kept);
+    if (kept_read(server, &a)) {
+        a.consent = 0;
+        kept_write(server, &a);
+    }
+    plat_unlock(&g_kept);
+    memset(&a, 0, sizeof a);
+    plat_lock(&g_lock);
+    if (!strcmp(g_policy_of, server)) g_policy_of[0] = 0;   // read again; its text stays until own_view has another
     plat_unlock(&g_lock);
 }
 
@@ -335,7 +385,7 @@ static void ask_job(void *arg) {
     else do_friends(q);
     memset(q, 0, sizeof *q);
     atomic_store(&g_busy, 0);
-    if (act == ASK_ACCEPT || act == ASK_SIGN_IN || act == ASK_CREATE) seat_apply();
+    if (act == ASK_ACCEPT || act == ASK_SIGN_IN || act == ASK_CREATE) net_apply();
     ui_invalidate();
 }
 
@@ -364,6 +414,12 @@ void own_accept(const char *server) { ask(ASK_ACCEPT, server, NULL, NULL); }
 void own_view(const char *server, OwnView *v) {
     memset(v, 0, sizeof *v);
     plat_lock(&g_lock);
+    if (g_new_policy_text) {
+        free(g_policy_text);
+        g_policy_text = g_new_policy_text, g_new_policy_text = NULL, g_policy_rev++;
+        memcpy(g_policy, g_new_policy, sizeof g_policy);
+        memcpy(g_policy_of, g_new_policy_of, sizeof g_policy_of);
+    }
     if (!strcmp(g_policy_of, server)) v->policy = g_policy_text, v->policy_rev = g_policy_rev;
     if (!strcmp(g_new_pin_of, server)) snprintf(v->new_pin, sizeof v->new_pin, "%s", g_new_pin);
     v->busy = atomic_load(&g_busy);

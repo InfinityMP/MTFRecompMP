@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: すでにオンラインです。アカウントの変更は次にゲームを起動したときから有効になります。",
   "mtfmp.friends.cancel": "キャンセル",
   "mtfmp.friends.invitations": "招待",
   "mtfmp.friends.invite": "招待する",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "あなたのPIN",
   "mtfmp.privacy.accept_btn": "私は18歳以上で、プライバシーポリシーに同意します",
   "mtfmp.privacy.consent_prompt": "オンラインで遊ぶにはプライバシーポリシーに同意してください。",
+  "mtfmp.seat.infinity_no": "Infinityにより、このサーバーではプレイできません。",
+  "mtfmp.seat.need_consent": "先にサーバーのプライバシーポリシーに同意してください (F1 -> Mods)。",
+  "mtfmp.seat.old": "このバージョンのMTFRecompMPは古すぎます。オンラインで遊ぶには更新してください。",
   "mtfmp.seat.sign_in": "オンラインで遊ぶにはサインインしてください。",
   "mtfmp.server.address": "ほかのサーバーのアドレス",
   "mtfmp.server.bad": "サーバーのアドレスではありません。",

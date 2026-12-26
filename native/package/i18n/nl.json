@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: je bent al online. De wijziging van je account geldt vanaf de volgende keer dat je het spel start.",
   "mtfmp.friends.cancel": "Annuleren",
   "mtfmp.friends.invitations": "Uitnodigingen",
   "mtfmp.friends.invite": "Uitnodigen",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "Je PIN",
   "mtfmp.privacy.accept_btn": "Ik ben 18 jaar of ouder en ik accepteer het privacybeleid",
   "mtfmp.privacy.consent_prompt": "Accepteer het privacybeleid om online te spelen.",
+  "mtfmp.seat.infinity_no": "Infinity laat je niet op deze server spelen.",
+  "mtfmp.seat.need_consent": "Accepteer eerst het privacybeleid van de server (F1 -> Mods).",
+  "mtfmp.seat.old": "Deze versie van MTFRecompMP is te oud. Werk hem bij om online te spelen.",
   "mtfmp.seat.sign_in": "Meld je aan om online te spelen.",
   "mtfmp.server.address": "Adres van een andere server",
   "mtfmp.server.bad": "Dat is geen serveradres.",

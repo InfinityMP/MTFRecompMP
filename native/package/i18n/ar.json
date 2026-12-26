@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: أنت متصل باللعب عبر الإنترنت بالفعل. يسري تغيير حسابك عند تشغيل اللعبة في المرة القادمة.",
   "mtfmp.friends.cancel": "إلغاء",
   "mtfmp.friends.invitations": "الدعوات",
   "mtfmp.friends.invite": "دعوة",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "رمز PIN الخاص بك",
   "mtfmp.privacy.accept_btn": "عمري 18 عامًا أو أكثر وأقبل سياسة الخصوصية",
   "mtfmp.privacy.consent_prompt": "اقبل سياسة الخصوصية للعب عبر الإنترنت.",
+  "mtfmp.seat.infinity_no": "لا يسمح لك Infinity باللعب على هذا الخادم.",
+  "mtfmp.seat.need_consent": "وافق على سياسة خصوصية الخادم أولا (F1 -> Mods).",
+  "mtfmp.seat.old": "إصدار MTFRecompMP هذا قديم جدا. حدّثه للعب عبر الإنترنت.",
   "mtfmp.seat.sign_in": "سجّل الدخول للعب عبر الإنترنت.",
   "mtfmp.server.address": "عنوان خادم آخر",
   "mtfmp.server.bad": "هذا ليس عنوان خادم.",

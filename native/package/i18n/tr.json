@@ -1,4 +1,5 @@
 {
+  "mtfmp.account.next_start": "MTFRecompMP: zaten çevrimiçisin. Hesabındaki değişiklik oyunun bir sonraki açılışında geçerli olur.",
   "mtfmp.friends.cancel": "İptal",
   "mtfmp.friends.invitations": "Davetler",
   "mtfmp.friends.invite": "Davet et",
@@ -30,6 +31,9 @@
   "mtfmp.own.your_pin": "PIN'in",
   "mtfmp.privacy.accept_btn": "18 yaşında veya daha büyüğüm ve gizlilik politikasını kabul ediyorum",
   "mtfmp.privacy.consent_prompt": "Çevrimiçi oynamak için gizlilik politikasını kabul et.",
+  "mtfmp.seat.infinity_no": "Infinity bu sunucuda oynamana izin vermiyor.",
+  "mtfmp.seat.need_consent": "Önce sunucunun gizlilik politikasını kabul et (F1 -> Mods).",
+  "mtfmp.seat.old": "MTFRecompMP'nin bu sürümü çok eski. Çevrimiçi oynamak için güncelle.",
   "mtfmp.seat.sign_in": "Çevrimiçi oynamak için oturum aç.",
   "mtfmp.server.address": "Başka bir sunucunun adresi",
   "mtfmp.server.bad": "Bu bir sunucu adresi değil.",

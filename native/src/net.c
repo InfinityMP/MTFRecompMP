@@ -278,7 +278,24 @@ void net_choose(const char *address) { net_post_text(choose_job, address); }
 // ---- what Infinity tells
 static void apply_job(void *arg) {
     (void)arg;
-    seat_apply();
+    static char told[33];   // whom the game's next start is for, as the player knows already
+    if (seat_apply() >= 0) {
+        told[0] = 0;
+        return;
+    }
+    char base[256], seated[32], now[32] = "-";
+    seat_status(base, sizeof base, seated, sizeof seated, NULL, 0);
+    if (seat_kind() == SEAT_KIND_OWN) {
+        OwnAccount own;
+        if (own_read(base, &own)) snprintf(now, sizeof now, "%s", own.name);
+        memset(&own, 0, sizeof own);
+    } else {
+        char name[32];
+        if (net_player(name, sizeof name)) snprintf(now, sizeof now, "%s", name);
+    }
+    if (!strcmp(now, seated) || !strcmp(now, told)) return;   // it is the server that changed: choose_job says so
+    snprintf(told, sizeof told, "%s", now);
+    mtfmp_notice(10, K("mtfmp.account.next_start", "MTFRecompMP: you are online already. The change to your account counts from the next start of the game."), NULL);
 }
 
 void net_apply(void) { net_post(apply_job, NULL); }
@@ -302,7 +319,7 @@ static void on_event(Infinity *inf, const InfinityEvent *e) {
         break;
     case INFINITY_EV_LISTINGS: on_listings(inf, e); break;
     case INFINITY_EV_PASS:
-        if (e->error) {
+        if (e->error && !strstr(e->text, "://")) {   // the reason, or only which server it is about
             plat_lock(&g_lock);
             snprintf(g_pass_why, sizeof g_pass_why, "%s", e->text);
             plat_unlock(&g_lock);
