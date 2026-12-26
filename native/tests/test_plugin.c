@@ -448,7 +448,8 @@ static void test_accounts(void) {
 //   fresh    has no server yet, and Infinity lists some: gets the best one
 //   banned, nobody   can't play with Infinity, and is told why
 //   refused  is signed in, and this server doesn't let them in
-//   leaves   signs out while the game is online
+//   wrong    has a wrong PIN on a server with accounts of its own
+//   leaves   signs out while the game is online, for longer than the server takes to ask Infinity about its players
 //   policy   plays on a server with accounts of its own, whose privacy policy changed
 static int online(const char *dir, const char *role, const char *server) {
     int host = !strcmp(role, "host"), guest = !strcmp(role, "guest"), fresh = !strcmp(role, "fresh");
@@ -462,6 +463,10 @@ static int online(const char *dir, const char *role, const char *server) {
     if (!strcmp(role, "policy")) {
         fake_setting_set("pin_name", "Rafa");
         fake_setting_set("pin", "222222");
+        fake_setting_set("consent18", "1");
+    } else if (!strcmp(role, "wrong")) {
+        fake_setting_set("pin_name", "Luz");
+        fake_setting_set("pin", "999999");
         fake_setting_set("consent18", "1");
     } else {   // what 0.2.2 left: it must go nowhere
         fake_setting_set("identity", "https://id.example");
@@ -504,8 +509,15 @@ static int online(const char *dir, const char *role, const char *server) {
     } else if (!strcmp(role, "refused")) {
         CHECK(seat_ticket_wait(20000) == 0);
         CHECK(page_says("Bob", 5000) && net_player(NULL, 0));
-        for (int i = 0; i < 4; i++) net_apply(), plat_sleep_ms(500);   // as Infinity's news about the account do
+        for (int i = 0; i < 10; i++) net_apply(), plat_sleep_ms(500);   // as Infinity's news about the account do
         CHECK(noticed("server refused") == 1 && seat_status(base, sizeof base, NULL, 0, why, sizeof why) == SEAT_REFUSED && why[0] && !strstr(why, "://"));
+    } else if (!strcmp(role, "wrong")) {
+        CHECK(seat_ticket_wait(20000) == 0);
+        for (int i = 0; i < 70; i++) {   // the server is asked again meanwhile
+            CHECK(seat_status(base, sizeof base, NULL, 0, NULL, 0) == SEAT_REFUSED);
+            plat_sleep_ms(100);
+        }
+        CHECK(noticed("server refused") == 1);
     } else if (!strcmp(role, "leaves")) {
         CHECK(seat_ticket_wait(20000) == 1 && g_cfg.ticket[0]);
         char ticket[sizeof g_cfg.ticket];
@@ -516,6 +528,7 @@ static int online(const char *dir, const char *role, const char *server) {
         for (int t = 0; t < 10000 && !noticed("next start"); t += 100) plat_sleep_ms(100);
         for (int i = 0; i < 4; i++) net_apply(), plat_sleep_ms(500);
         CHECK(!net_player(NULL, 0) && noticed("next start") == 1);
+        plat_sleep_ms(70000);   // two of the server's rounds, and the mod's own polls
         CHECK(seat_status(base, sizeof base, name, sizeof name, NULL, 0) == SEAT_SEATED && !strcmp(name, "Dan") && !strcmp(ticket, g_cfg.ticket));
     } else if (!strcmp(role, "policy")) {
         CHECK(seat_ticket_wait(20000) == 0);

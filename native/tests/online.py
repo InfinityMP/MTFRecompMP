@@ -173,14 +173,14 @@ def run(player_exe, library, server_exe, dev_exe):
                 folder = tmp / f"player-{role}"
                 folder.mkdir()
                 shutil.copy2(library, folder / library.name)
-                me = [player_exe, "online", folder, role, own_at if role == "policy" else SEAT]
+                me = [player_exe, "online", folder, role, own_at if role in ("policy", "wrong") else SEAT]
                 if role != "fresh":
                     return start(role, [dev_exe, "play", player, *me])
                 return start(role, me, env=dict(env, INFINITY_IDENTITY="http://127.0.0.1:7461", INFINITY_RECORDS="http://127.0.0.1:7464",
                              INFINITY_BEHOLDER=f"http://127.0.0.1:{lists.server_port}", INFINITY_ACCOUNTS_DIR=str(tmp / "infinity-dev" / player.lower())))
 
             wrong = []
-            for together in ([("Ann", "host"), ("Bob", "guest")], [("Cid", "banned"), ("new", "nobody"), ("Dan", "fresh")], [("Dan", "leaves"), ("new", "policy")], [("Bob", "refused")]):
+            for together in ([("Ann", "host"), ("Bob", "guest")], [("Cid", "banned"), ("new", "nobody"), ("Dan", "fresh")], [("Dan", "leaves"), ("new", "policy"), ("new", "wrong")], [("Bob", "refused")]):
                 if ("Bob", "refused") in together:   # this server's own ban
                     key = (data / "keys" / "lobby-tokens.txt").read_text(encoding="utf-8").split()[0]
                     assert ask(SEAT + "/seat/v1/lobby/bans", {"bans": [{"name": "Bob", "reason": "test"}]}, key)[0] // 100 == 2
@@ -195,7 +195,7 @@ def run(player_exe, library, server_exe, dev_exe):
                 if p.poll() is not None:
                     wrong.append(name)
             said = {f.stem: f.read_text(encoding="utf-8", errors="replace") for f in logs.glob("*.log")}
-            for role in ("host", "guest", "banned", "nobody", "fresh", "leaves", "policy", "refused"):
+            for role in ("host", "guest", "banned", "nobody", "fresh", "leaves", "policy", "wrong", "refused"):
                 print("".join(line + "\n" for line in said[role].splitlines() if line.startswith(role + ": ")), end="")
             ids = [re.search(r"id ([0-9a-f]{16})", said[r]) for r in ("host", "guest")]
             if not all(ids) or [i[1] for i in ids] != ["32fb745da74052c6", "47661b0023185395"]:   # Ann's and Bob's since 0.1.0

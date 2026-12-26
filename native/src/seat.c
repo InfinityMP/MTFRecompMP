@@ -29,6 +29,12 @@ static char g_why[256];                    // why the server, or Infinity, said 
 static char g_session_id[80];
 static char g_session_key[160];
 
+#ifdef MTFMP_TESTING
+#define REFUSED_AGAIN_MS 2000   // a test sees more than one answer
+#else
+#define REFUSED_AGAIN_MS 60000
+#endif
+
 static void sleep_unless_stopped(uint32_t ms) {
     for (uint32_t t = 0; t < ms && !atomic_load(&g_stop); t += 100) plat_sleep_ms(100);
 }
@@ -172,7 +178,7 @@ static int join(SeatApiView *v, SeatApiResult *r) {
             sleep_unless_stopped(60000);
             return 0;
         }
-        if (atomic_load(&g_state) != SEAT_SEATED) set_state(SEAT_WAITING);
+        if (atomic_load(&g_state) == SEAT_NO_PLAYER) set_state(SEAT_WAITING);   // a refusal stays until the answer is another
         *r = seatapi_join(g_base, g_own.name, g_own.pin, v);
         return 1;
     }
@@ -255,7 +261,7 @@ static void seat_thread(void *arg) {
                 // An account of its own that it does not take stays like that until the player does something about it.
                 // Infinity's: a pass may have come out of date, and a ban or a missing consent end elsewhere.
                 refused(why);
-                sleep_unless_stopped(infinity && r.status == 401 ? 10000 : 60000);
+                sleep_unless_stopped(infinity && r.status == 401 ? 10000 : REFUSED_AGAIN_MS);
                 continue;
             }
             if (r.status == 401 || r.status == 403) refused(why);
