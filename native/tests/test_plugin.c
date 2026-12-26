@@ -477,7 +477,8 @@ static int online(const char *dir, const char *role, const char *server) {
     CHECK(!net_missing() && g_account_build_fn && g_friends_build_fn);
 
     if (host) {
-        CHECK(seat_ticket_wait(20000) == 1 && g_cfg.ticket[0]);
+        uint64_t from = plat_ms();
+        CHECK(seat_ticket_wait(20000) == 1 && g_cfg.ticket[0] && plat_ms() - from < 4000);
         CHECK(page_says("Seated and ready", 5000));
         CHECK(says(g_friends_build_fn, "Bob\nmtfrecompmp\nInvite", 20000));   // has the game open, and is on no server
         g_press = "fr.Bob";

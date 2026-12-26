@@ -119,11 +119,13 @@ int net_pass(const char *server, char *out, size_t cap, const atomic_int *stop, 
     plat_lock(&g_lock);
     g_pass_why[0] = 0;
     plat_unlock(&g_lock);
-    for (uint64_t until = plat_ms() + 30000; r == INFINITY_WAIT && plat_ms() < until && !atomic_load(stop);) {
+    for (uint64_t from = plat_ms(); r == INFINITY_WAIT && plat_ms() - from < 30000 && !atomic_load(stop);) {
         Infinity *inf = net_hold();
         if (!inf) return INFINITY_E_SIGNED_OUT;
         r = infinity_server_pass(inf, server, out, (uint32_t)cap);
         net_release();
+        // Just after a sign-in it knows the player a moment before it has passes for them
+        if (r == INFINITY_E_SIGNED_OUT && plat_ms() - from < 3000 && net_player(NULL, 0)) r = INFINITY_WAIT;
         if (r == INFINITY_WAIT) plat_sleep_ms(50);
     }
     if (r == INFINITY_WAIT) r = INFINITY_E_OFFLINE;
