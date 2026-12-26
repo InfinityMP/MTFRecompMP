@@ -83,6 +83,10 @@ jobs:
           if (-not (Test-Path "$HOME/.cargo/bin/cargo-zigbuild.exe")) { cargo install cargo-zigbuild --version 0.24.1 --locked }
           if ($LASTEXITCODE) { throw "cargo-zigbuild" }
 
+      - name: A name for the test's server
+        shell: pwsh
+        run: Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 mtfmp.localhost"
+
       - name: Tests (the plugin)
         run: python -X utf8 native/build_plugin.py --zig "$env:ZIG" --test
 
